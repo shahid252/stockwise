@@ -477,8 +477,8 @@ before the next begins. Order follows data dependencies.
 - [x] Route-level code splitting, indexes on every filter and sort column
 - [ ] Load test with a realistic catalog size (analytics replay the ledger in memory per request)
 - [x] Documentation: README, setup, environment, deployment notes
-- [ ] First deployment to Clouzark (web, API and database)
-- [ ] Docker image build verified (Docker is not installed on the development machine)
+- [x] First deployment to Clouzark (web, API and database), 18 December 2026: https://stockwise-web.clouzark.app
+- [x] Docker image builds verified (both images built and deployed by Clouzark)
 
 ---
 

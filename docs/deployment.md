@@ -4,6 +4,8 @@ Written for whoever deploys or releases Stockwise. Everything runs on **Clouzark
 and the API are two Docker projects built from this repository, and the data lives in a Clouzark
 PostgreSQL database. The setup follows the RAVIYA project's Clouzark procedure.
 
+Live: **https://stockwise-web.clouzark.app** (API: https://stockwise-api.clouzark.app).
+
 | Part | Clouzark project | Built from |
 | --- | --- | --- |
 | Web | `stockwise-web` (Docker) | `docker/Dockerfile.web`, target `runtime`, port 8080, health check `/healthz` |
