@@ -102,6 +102,7 @@ model User {
   updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   refreshTokens       RefreshToken[]
+  passwordResets      PasswordResetToken[]
   notifications       Notification[]
   salesOrders         SalesOrder[]
   purchaseOrders      PurchaseOrder[]
@@ -111,6 +112,23 @@ model User {
 
   @@index([status, role])
   @@map("users")
+}
+
+/// A single-use link that lets someone choose a new password. Only the SHA-256 hash is stored.
+model PasswordResetToken {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash") @db.Char(64)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  /// Set when the link was used, or replaced by a newer one.
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("password_reset_tokens")
 }
 
 /// One row per issued refresh token. Only the SHA-256 hash of the token is stored.

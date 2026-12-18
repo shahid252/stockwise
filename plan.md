@@ -89,6 +89,8 @@ Shell: left sidebar (desktop), bottom tab bar with *Overview · Inventory · Ord
 
 ### 3.1 Navigation
 
+Visitors who are not signed in see a public landing page at `/` (welcome, features, how it works, about us, start-free form, footer). Signed-in members who open `/` go straight to the dashboard, whose Overview lives at `/dashboard`; every other page keeps its URL.
+
 ```
 WORKSPACE   Overview · Inventory · Orders · Purchase orders · Suppliers · Customers · Stock adjustments
 INSIGHTS    Analytics · Reports
@@ -104,7 +106,7 @@ Purchase orders · *Sales* → Orders and Customers · *Reports and Analytics* �
 
 | Module | Features |
 | --- | --- |
-| **Auth** | Sign in, sign out, silent session refresh, protected routes, change password, edit own profile |
+| **Auth** | Sign in, sign out, silent session refresh, protected routes, change password, edit own profile · **forgot password** by emailed one-time link · optional sign-up as Staff (`ALLOW_SIGNUP`) |
 | **Overview** | Inventory value with change over the period · product count · low-stock count · orders today vs yesterday · open purchase orders and how many are due soon · value trend · stock by category · restock watchlist with one-click *Reorder* (opens a purchase order pre-filled with the product and its supplier) · recent stock activity |
 | **Inventory › Products** | List with search, category / supplier / stock-status filters, sorting, pagination · create, edit, archive, delete · stock level bar and status · product detail with movement history · adjust stock and reorder from the detail page |
 | **Inventory › Categories** | List with product counts · create, rename, delete (blocked while products use it) |
@@ -178,7 +180,10 @@ please confirm or correct them.
     | Workspace settings, team management | ✓ | — | — |
 
 12. **Team members are created by an Admin with an initial password** that the member changes
-    after signing in. There is no self-registration and no invitation email.
+    after signing in. There is no invitation email. *Amended:* **Forgot password** works by email: the sign-in page sends a one-time link (valid 60 minutes, newest link only, stored hashed) that lets the member choose a new password and signs them out everywhere. It needs `SMTP_URL`; without it no email is sent and an Admin can still reset the password in Settings › Team. A deployment can also turn on open
+    **sign-up** (`ALLOW_SIGNUP=true`, off by default): the sign-in page then links to a sign-up page
+    that creates a **Staff** account and signs it in. It can never create a Manager or Admin; an
+    Admin changes the role in Settings › Team.
 13. **One workspace per deployment.** The prototype shows a single store; multi-tenancy is out of
     scope.
 14. **Customers are records, not users.** They do not sign in. *New* = at most one order;
@@ -357,7 +362,7 @@ Base path `/api/v1`. Interactive documentation at `/api/docs`.
 | Area | Endpoints |
 | --- | --- |
 | Health | `GET /health` · `GET /health/ready` |
-| Auth | `POST /auth/login` · `POST /auth/refresh` · `POST /auth/logout` · `GET /auth/me` · `PATCH /auth/me` · `POST /auth/change-password` |
+| Auth | `POST /auth/login` · `POST /auth/signup` · `GET /auth/signup-status` · `POST /auth/forgot-password` · `POST /auth/reset-password` · `POST /auth/refresh` · `POST /auth/logout` · `GET /auth/me` · `PATCH /auth/me` · `POST /auth/change-password` |
 | Users | `GET /users` · `POST /users` · `PATCH /users/:id` · `POST /users/:id/reset-password` |
 | Settings | `GET /settings` · `PATCH /settings` |
 | Categories | `GET /categories` · `POST` · `PATCH /:id` · `DELETE /:id` |
@@ -513,7 +518,7 @@ Release order: back up the database → apply migrations → deploy the API → 
 1. **Feature list** — is there a document to check section 3 against?
 2. **Assumptions 3, 5, 6 and 10** (when stock is deducted, single-step receiving, average costing,
    who must approve adjustments) carry the most business weight. Are they right for the client?
-3. **Email** — should low-stock alerts and new-member invitations also go out by email? That needs
-   a mail provider.
+3. **Email** — password-reset emails are built (they need `SMTP_URL`). Should low-stock alerts and
+   new-member invitations also go out by email?
 4. **Tax, discounts and shipping** on orders are not shown in the prototype and are not built.
    Needed?

@@ -36,7 +36,7 @@ export function Brand({ className }: { className?: string }) {
 
   return (
     <Link
-      to="/"
+      to="/dashboard"
       className={cn(
         'flex min-w-0 items-center gap-3 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/30',
         className,

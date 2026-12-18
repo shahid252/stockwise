@@ -18,7 +18,7 @@ export interface NavItem {
   to: string;
   label: string;
   icon: LucideIcon;
-  /** Match the path exactly (the Overview route is `/`). */
+  /** Match the path exactly. */
   end?: boolean;
   /** A count from the workspace summary to show as a badge when above zero. */
   badge?: keyof WorkspaceSummary;
@@ -30,7 +30,7 @@ export interface NavSection {
   items: NavItem[];
 }
 
-const overview: NavItem = { to: '/', label: 'Overview', icon: LayoutGridIcon, end: true };
+const overview: NavItem = { to: '/dashboard', label: 'Overview', icon: LayoutGridIcon, end: true };
 const inventory: NavItem = { to: '/inventory', label: 'Inventory', icon: PackageIcon };
 const orders: NavItem = { to: '/orders', label: 'Orders', icon: ReceiptTextIcon };
 const analytics: NavItem = { to: '/analytics', label: 'Analytics', icon: ChartColumnIcon };

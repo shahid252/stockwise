@@ -36,6 +36,11 @@ in shell history). List names with `clouzark env ls -p <project>`; values stay h
 | `JWT_ACCESS_SECRET` | 48+ random characters, unique to this environment |
 | `WEB_PROXY_SECRET` | 48+ random characters; the same value as on `stockwise-web` |
 | `SWAGGER_ENABLED` | `false` unless the API docs should be public |
+| `SMTP_URL` | Your mail provider's SMTP URL, e.g. `smtp://user:password@smtp.example.com:587`. Without it **forgot-password sends no email** (admins can still reset passwords in Settings › Team) |
+| `MAIL_FROM` | The From address, e.g. `Stockwise <no-reply@yourdomain.com>` |
+| `PUBLIC_APP_URL` | The public web address, e.g. `https://stockwise-web.clouzark.app`. Reset emails link here |
+| `RESET_TOKEN_TTL_MINUTES` | How long a reset link works. Default `60` |
+| `ALLOW_SIGNUP` | `false` (the default). Set `true` only if anyone may create a Staff account from the sign-in page |
 | `CORS_ALLOWED_ORIGINS` | Empty |
 
 **stockwise-web**

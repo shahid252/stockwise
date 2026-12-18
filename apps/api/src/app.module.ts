@@ -9,6 +9,7 @@ import { ENV, type Env } from './config/env';
 import { DatabaseModule } from './database/database.module';
 import { AnalyticsModule } from './modules/analytics/analytics';
 import { AuthModule } from './modules/auth/auth.module';
+import { MailModule } from './modules/mail/mail.module';
 import { CategoriesModule } from './modules/categories/categories';
 import { CustomersModule } from './modules/customers/customers';
 import { InventoryModule } from './modules/inventory/inventory.module';
@@ -36,6 +37,7 @@ import { UsersModule } from './modules/users/users.module';
         skipIf: () => !env.RATE_LIMIT_ENABLED,
       }),
     }),
+    MailModule,
     AuthModule,
     SettingsModule,
     UsersModule,

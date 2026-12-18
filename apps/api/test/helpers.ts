@@ -16,8 +16,13 @@ export interface TestContext {
   http: () => ReturnType<typeof request>;
 }
 
-export async function createApp(): Promise<TestContext> {
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+export async function createApp(
+  overrides: Array<{ provide: unknown; useValue: unknown }> = [],
+): Promise<TestContext> {
+  const builder = Test.createTestingModule({ imports: [AppModule] });
+  for (const { provide, useValue } of overrides)
+    builder.overrideProvider(provide as never).useValue(useValue);
+  const moduleRef = await builder.compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>({ logger: false });
   setupApp(app);
   await app.init();
@@ -35,7 +40,12 @@ export async function resetDatabase(prisma: PrismaService): Promise<void> {
 
 let passwordHash: string | undefined;
 
-export async function createUser(prisma: PrismaService, role: UserRole, email: string, name = role.toLowerCase()) {
+export async function createUser(
+  prisma: PrismaService,
+  role: UserRole,
+  email: string,
+  name = role.toLowerCase(),
+) {
   passwordHash ??= await hashPassword(PASSWORD);
   return prisma.client.user.create({ data: { email, name, role, passwordHash } });
 }
@@ -53,9 +63,21 @@ export function refreshCookie(setCookie: string | string[] | undefined): string 
   return match;
 }
 
-export async function login(ctx: TestContext, email: string, password = PASSWORD): Promise<Session> {
-  const res = await ctx.http().post('/api/v1/auth/login').set(TZ).send({ email, password }).expect(200);
-  return { token: res.body.data.accessToken as string, cookie: refreshCookie(res.headers['set-cookie']) };
+export async function login(
+  ctx: TestContext,
+  email: string,
+  password = PASSWORD,
+): Promise<Session> {
+  const res = await ctx
+    .http()
+    .post('/api/v1/auth/login')
+    .set(TZ)
+    .send({ email, password })
+    .expect(200);
+  return {
+    token: res.body.data.accessToken as string,
+    cookie: refreshCookie(res.headers['set-cookie']),
+  };
 }
 
 /** Authenticated request helpers bound to one session. */
@@ -63,7 +85,12 @@ export function as(ctx: TestContext, session: Session) {
   const auth = { Authorization: `Bearer ${session.token}`, ...TZ };
   return {
     get: (path: string) => ctx.http().get(`/api/v1${path}`).set(auth),
-    post: (path: string, body?: object) => ctx.http().post(`/api/v1${path}`).set(auth).send(body ?? {}),
+    post: (path: string, body?: object) =>
+      ctx
+        .http()
+        .post(`/api/v1${path}`)
+        .set(auth)
+        .send(body ?? {}),
     patch: (path: string, body: object) => ctx.http().patch(`/api/v1${path}`).set(auth).send(body),
     delete: (path: string) => ctx.http().delete(`/api/v1${path}`).set(auth),
   };

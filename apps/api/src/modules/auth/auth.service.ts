@@ -6,7 +6,8 @@ import { ENV, type Env } from '../../config/env';
 import { PrismaService } from '../../database/prisma.service';
 import type { User } from '../../generated/prisma/client';
 import { toUserView, type UserView } from '../users/user.dto';
-import type { ChangePasswordDto, SessionView } from './auth.dto';
+import type { ChangePasswordDto, ResetPasswordDto, SessionView, SignupDto } from './auth.dto';
+import { MailService } from '../mail/mail.service';
 import { hashPassword, verifyAgainstDecoy, verifyPassword } from './password';
 
 /**
@@ -23,6 +24,11 @@ export interface IssuedSession {
 }
 
 const sha256 = (value: string): string => createHash('sha256').update(value).digest('hex');
+const escapeHtml = (value: string): string =>
+  value.replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c,
+  );
 
 @Injectable()
 export class AuthService {
@@ -32,6 +38,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
     @Inject(ENV) private readonly env: Env,
+    private readonly mail: MailService,
   ) {}
 
   async login(email: string, password: string): Promise<IssuedSession> {
@@ -47,13 +54,115 @@ export class AuthService {
       throw invalid;
     }
     // Same answer for a wrong password and a disabled account: no account enumeration.
-    if (!(await verifyPassword(user.passwordHash, password)) || user.status !== 'ACTIVE') throw invalid;
+    if (!(await verifyPassword(user.passwordHash, password)) || user.status !== 'ACTIVE')
+      throw invalid;
 
     const signedIn = await this.prisma.client.user.update({
       where: { id: user.id },
       data: { lastLoginAt: new Date() },
     });
     return this.issue(signedIn, randomUUID());
+  }
+
+  /** Create a Staff account (the lowest role) and sign it in. Only when ALLOW_SIGNUP is on. */
+  async signup(dto: SignupDto): Promise<IssuedSession> {
+    if (!this.env.ALLOW_SIGNUP) {
+      throw new AppError(
+        HttpStatus.FORBIDDEN,
+        ErrorCode.FORBIDDEN,
+        'Sign-up is turned off. Ask a workspace admin for an account.',
+      );
+    }
+    if (await this.prisma.client.user.findUnique({ where: { email: dto.email } })) {
+      throw AppError.field('email', 'An account with this email already exists. Sign in instead.');
+    }
+    const user = await this.prisma.client.user.create({
+      data: {
+        name: dto.name,
+        email: dto.email,
+        role: 'STAFF',
+        passwordHash: await hashPassword(dto.password),
+      },
+    });
+    return this.issue(user, randomUUID());
+  }
+
+  /** Whether the sign-in page should offer sign-up. */
+  signupEnabled(): boolean {
+    return this.env.ALLOW_SIGNUP;
+  }
+
+  /**
+   * Start a password reset. Always completes the same way whether or not the email has an account, so
+   * the form cannot be used to find out who is registered. The email is sent in the background for the
+   * same reason: an existing account must not answer more slowly.
+   */
+  async forgotPassword(email: string): Promise<void> {
+    const user = await this.prisma.client.user.findUnique({ where: { email } });
+    if (!user || user.status !== 'ACTIVE') return;
+
+    const rawToken = randomBytes(32).toString('base64url');
+    const expiresAt = new Date(Date.now() + this.env.RESET_TOKEN_TTL_MINUTES * 60_000);
+    await this.prisma.transaction(async (tx) => {
+      // Only the newest link works.
+      await tx.passwordResetToken.updateMany({
+        where: { userId: user.id, usedAt: null },
+        data: { usedAt: new Date() },
+      });
+      await tx.passwordResetToken.create({
+        data: { userId: user.id, tokenHash: sha256(rawToken), expiresAt },
+      });
+    });
+
+    const link = `${this.env.PUBLIC_APP_URL.replace(/\/+$/, '')}/reset-password?token=${rawToken}`;
+    const minutes = this.env.RESET_TOKEN_TTL_MINUTES;
+    void this.mail
+      .send({
+        to: user.email,
+        subject: 'Reset your Stockwise password',
+        text:
+          `Hi ${user.name},\n\nUse this link to choose a new Stockwise password. ` +
+          `It works once and expires in ${minutes} minutes:\n\n${link}\n\n` +
+          'If you did not ask for this, you can ignore this email; your password has not changed.',
+        html:
+          `<p>Hi ${escapeHtml(user.name)},</p><p>Use the button below to choose a new Stockwise password. ` +
+          `It works once and expires in ${minutes} minutes.</p>` +
+          `<p><a href="${link}" style="background:#0f7a56;color:#fff;padding:12px 20px;border-radius:8px;` +
+          'text-decoration:none;display:inline-block">Choose a new password</a></p>' +
+          `<p style="color:#5b6f66;font-size:13px">If you did not ask for this, ignore this email; your password has not changed.</p>`,
+      })
+      .catch((error: unknown) => this.logger.error(`Could not send reset email: ${String(error)}`));
+  }
+
+  /** Finish a password reset: set the new password, use up the link, sign out every device. */
+  async resetPassword(dto: ResetPasswordDto): Promise<void> {
+    const invalid = AppError.field(
+      'token',
+      'This reset link is invalid or has expired. Ask for a new one.',
+    );
+    const token = await this.prisma.client.passwordResetToken.findUnique({
+      where: { tokenHash: sha256(dto.token) },
+      include: { user: true },
+    });
+    if (!token || token.usedAt || token.expiresAt <= new Date() || token.user.status !== 'ACTIVE')
+      throw invalid;
+
+    const passwordHash = await hashPassword(dto.newPassword);
+    const used = await this.prisma.transaction(async (tx) => {
+      // The conditional update makes the link single-use even if two requests race.
+      const claimed = await tx.passwordResetToken.updateMany({
+        where: { id: token.id, usedAt: null },
+        data: { usedAt: new Date() },
+      });
+      if (claimed.count === 0) return false;
+      await tx.user.update({ where: { id: token.userId }, data: { passwordHash } });
+      await tx.refreshToken.updateMany({
+        where: { userId: token.userId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      return true;
+    });
+    if (!used) throw invalid;
   }
 
   /** Exchange a refresh token for a new session, rotating the token. */
@@ -68,7 +177,8 @@ export class AuthService {
     if (!token || token.expiresAt <= new Date() || token.user.status !== 'ACTIVE') throw expired;
 
     if (token.revokedAt) {
-      const recentRotation = token.rotated && Date.now() - token.revokedAt.getTime() <= REUSE_GRACE_MS;
+      const recentRotation =
+        token.rotated && Date.now() - token.revokedAt.getTime() <= REUSE_GRACE_MS;
       if (!recentRotation) {
         // A rotated or signed-out token came back: assume it was stolen and end every session
         // that descends from the same sign-in.
@@ -76,7 +186,9 @@ export class AuthService {
           where: { familyId: token.familyId, revokedAt: null },
           data: { revokedAt: new Date() },
         });
-        this.logger.warn(`Refresh token reuse detected for user ${token.userId}; session family revoked`);
+        this.logger.warn(
+          `Refresh token reuse detected for user ${token.userId}; session family revoked`,
+        );
         throw expired;
       }
     } else {
@@ -104,11 +216,17 @@ export class AuthService {
   }
 
   async updateProfile(userId: string, name: string): Promise<UserView> {
-    return toUserView(await this.prisma.client.user.update({ where: { id: userId }, data: { name } }));
+    return toUserView(
+      await this.prisma.client.user.update({ where: { id: userId }, data: { name } }),
+    );
   }
 
   /** Change the caller's own password and sign out every other device. */
-  async changePassword(userId: string, dto: ChangePasswordDto, currentRawToken: string | undefined): Promise<void> {
+  async changePassword(
+    userId: string,
+    dto: ChangePasswordDto,
+    currentRawToken: string | undefined,
+  ): Promise<void> {
     const user = await this.prisma.client.user.findUnique({ where: { id: userId } });
     if (!user) throw AppError.unauthenticated();
 
@@ -122,7 +240,9 @@ export class AuthService {
 
     const passwordHash = await hashPassword(dto.newPassword);
     const keep = currentRawToken
-      ? await this.prisma.client.refreshToken.findUnique({ where: { tokenHash: sha256(currentRawToken) } })
+      ? await this.prisma.client.refreshToken.findUnique({
+          where: { tokenHash: sha256(currentRawToken) },
+        })
       : null;
 
     await this.prisma.transaction(async (tx) => {
@@ -153,10 +273,19 @@ export class AuthService {
     const [accessToken] = await Promise.all([
       this.jwt.signAsync(
         { sub: user.id },
-        { secret: this.env.JWT_ACCESS_SECRET, algorithm: 'HS256', expiresIn: this.env.JWT_ACCESS_TTL_SECONDS },
+        {
+          secret: this.env.JWT_ACCESS_SECRET,
+          algorithm: 'HS256',
+          expiresIn: this.env.JWT_ACCESS_TTL_SECONDS,
+        },
       ),
       this.prisma.client.refreshToken.create({
-        data: { userId: user.id, tokenHash: sha256(refreshToken), familyId, expiresAt: refreshExpiresAt },
+        data: {
+          userId: user.id,
+          tokenHash: sha256(refreshToken),
+          familyId,
+          expiresAt: refreshExpiresAt,
+        },
       }),
     ]);
 

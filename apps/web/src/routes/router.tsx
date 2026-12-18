@@ -2,11 +2,15 @@ import { lazy, Suspense, type ComponentType, type ReactNode } from 'react';
 import { createBrowserRouter, type RouteObject } from 'react-router';
 import { AppShell } from '@/components/layout/app-shell';
 import { PublicOnly, RequireAuth, RequirePermission } from '@/features/auth/route-guards';
+import { HomeRoute } from '@/features/landing/home-route';
 import type { Permission } from '@/lib/permissions';
 import type { RouteHandle } from '@/routes/handle';
 import { NotFoundPage, RouteErrorPage } from '@/routes/route-states';
 
 const LoginPage = lazy(() => import('@/features/auth/login-page'));
+const SignupPage = lazy(() => import('@/features/auth/signup-page'));
+const ForgotPasswordPage = lazy(() => import('@/features/auth/forgot-password-page'));
+const ResetPasswordPage = lazy(() => import('@/features/auth/reset-password-page'));
 const InventoryPage = lazy(() => import('@/features/inventory/inventory-page'));
 const SettingsPage = lazy(() => import('@/features/settings/settings-page'));
 
@@ -37,6 +41,43 @@ function section(path: string, crumb: string, children: RouteObject[]): RouteObj
 
 export const router = createBrowserRouter([
   {
+    // The public landing page for visitors; signed-in members are sent on to /dashboard.
+    path: '/',
+    element: <HomeRoute />,
+    errorElement: <RouteErrorPage />,
+  },
+  {
+    path: '/forgot-password',
+    element: (
+      <PublicOnly>
+        <Suspense fallback={null}>
+          <ForgotPasswordPage />
+        </Suspense>
+      </PublicOnly>
+    ),
+    errorElement: <RouteErrorPage />,
+  },
+  {
+    path: '/reset-password',
+    element: (
+      <Suspense fallback={null}>
+        <ResetPasswordPage />
+      </Suspense>
+    ),
+    errorElement: <RouteErrorPage />,
+  },
+  {
+    path: '/signup',
+    element: (
+      <PublicOnly>
+        <Suspense fallback={null}>
+          <SignupPage />
+        </Suspense>
+      </PublicOnly>
+    ),
+    errorElement: <RouteErrorPage />,
+  },
+  {
     path: '/login',
     element: (
       <PublicOnly>
@@ -55,7 +96,7 @@ export const router = createBrowserRouter([
     ),
     errorElement: <RouteErrorPage />,
     children: [
-      page(undefined, () => import('@/features/dashboard/overview-page'), {
+      page('dashboard', () => import('@/features/dashboard/overview-page'), {
         crumb: 'Overview',
         dateRange: true,
       }),
@@ -64,15 +105,21 @@ export const router = createBrowserRouter([
           element: <InventoryPage />,
           children: [
             page(undefined, () => import('@/features/inventory/products-tab'), {}),
-            page('categories', () => import('@/features/inventory/categories-tab'), { crumb: 'Categories' }),
+            page('categories', () => import('@/features/inventory/categories-tab'), {
+              crumb: 'Categories',
+            }),
           ],
         },
-        page(':id', () => import('@/features/inventory/product-detail-page'), { crumb: 'Product details' }),
+        page(':id', () => import('@/features/inventory/product-detail-page'), {
+          crumb: 'Product details',
+        }),
       ]),
       section('orders', 'Orders', [
         page(undefined, () => import('@/features/orders/orders-page'), { dateRange: true }),
         page('new', () => import('@/features/orders/order-form-page'), { crumb: 'New order' }),
-        page(':id', () => import('@/features/orders/order-detail-page'), { crumb: 'Order details' }),
+        page(':id', () => import('@/features/orders/order-detail-page'), {
+          crumb: 'Order details',
+        }),
       ]),
       section('purchase-orders', 'Purchase orders', [
         page(undefined, () => import('@/features/purchase-orders/purchase-orders-page'), {
@@ -96,27 +143,43 @@ export const router = createBrowserRouter([
       ]),
       section('suppliers', 'Suppliers', [
         page(undefined, () => import('@/features/suppliers/suppliers-page'), {}),
-        page(':id', () => import('@/features/suppliers/supplier-detail-page'), { crumb: 'Supplier details' }),
+        page(':id', () => import('@/features/suppliers/supplier-detail-page'), {
+          crumb: 'Supplier details',
+        }),
       ]),
       section('customers', 'Customers', [
         page(undefined, () => import('@/features/customers/customers-page'), {}),
-        page(':id', () => import('@/features/customers/customer-detail-page'), { crumb: 'Customer details' }),
+        page(':id', () => import('@/features/customers/customer-detail-page'), {
+          crumb: 'Customer details',
+        }),
       ]),
-      page('stock-adjustments', () => import('@/features/stock-adjustments/stock-adjustments-page'), {
-        crumb: 'Stock adjustments',
-        dateRange: true,
-      }),
+      page(
+        'stock-adjustments',
+        () => import('@/features/stock-adjustments/stock-adjustments-page'),
+        {
+          crumb: 'Stock adjustments',
+          dateRange: true,
+        },
+      ),
       page('analytics', () => import('@/features/analytics/analytics-page'), {
         crumb: 'Analytics',
         dateRange: true,
       }),
-      page('reports', () => import('@/features/reports/reports-page'), { crumb: 'Reports', dateRange: true }),
+      page('reports', () => import('@/features/reports/reports-page'), {
+        crumb: 'Reports',
+        dateRange: true,
+      }),
       section('settings', 'Settings', [
         {
           element: <SettingsPage />,
           children: [
             page(undefined, () => import('@/features/settings/workspace-tab'), {}),
-            page('team', () => import('@/features/settings/team-tab'), { crumb: 'Team' }, 'team.manage'),
+            page(
+              'team',
+              () => import('@/features/settings/team-tab'),
+              { crumb: 'Team' },
+              'team.manage',
+            ),
             page('account', () => import('@/features/settings/account-tab'), { crumb: 'Account' }),
           ],
         },

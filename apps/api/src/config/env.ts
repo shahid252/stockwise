@@ -38,7 +38,9 @@ export class Env {
   PORT: number = 4000;
 
   @IsString()
-  @Matches(/^postgres(ql)?:\/\/.+/, { message: 'DATABASE_URL must be a postgresql:// connection string' })
+  @Matches(/^postgres(ql)?:\/\/.+/, {
+    message: 'DATABASE_URL must be a postgresql:// connection string',
+  })
   DATABASE_URL: string;
 
   @Type(() => Number)
@@ -76,6 +78,30 @@ export class Env {
   @Transform(toBoolean)
   @IsBoolean()
   SWAGGER_ENABLED: boolean = true;
+
+  /** SMTP connection for password-reset emails, e.g. smtp://user:pass@smtp.example.com:587. Empty = no email is sent. */
+  @IsString()
+  SMTP_URL: string = '';
+
+  /** The From address on emails. */
+  @IsString()
+  MAIL_FROM: string = 'Stockwise <no-reply@stockwise.local>';
+
+  /** Where the web app lives, used to build the link in reset emails. */
+  @IsString()
+  PUBLIC_APP_URL: string = 'http://localhost:5173';
+
+  /** How long a password-reset link works. */
+  @Type(() => Number)
+  @IsInt()
+  @Min(5)
+  @Max(1440)
+  RESET_TOKEN_TTL_MINUTES: number = 60;
+
+  /** Let anyone create a Staff account from the sign-in page. Off by default: it opens the workspace to whoever finds it. */
+  @Transform(toBoolean)
+  @IsBoolean()
+  ALLOW_SIGNUP: boolean = false;
 
   @Transform(toBoolean)
   @IsBoolean()
@@ -131,7 +157,9 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const errors = validateSync(env, { whitelist: true, forbidUnknownValues: true });
   if (errors.length > 0) {
     throw new EnvValidationError(
-      errors.map((error) => Object.values(error.constraints ?? { invalid: `${error.property} is invalid` }).join('; ')),
+      errors.map((error) =>
+        Object.values(error.constraints ?? { invalid: `${error.property} is invalid` }).join('; '),
+      ),
     );
   }
   return env;
