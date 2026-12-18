@@ -1,0 +1,37 @@
+# Optional: run PostgreSQL and the API in containers instead of `pnpm dev:db` + `pnpm dev:api`.
+#   JWT_ACCESS_SECRET=$(openssl rand -base64 48) docker compose -f docker/docker-compose.yml up --build
+# The web app still runs with `pnpm dev:web`; its dev proxy forwards /api to localhost:4000.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: stockwise
+      POSTGRES_PASSWORD: stockwise_local_dev
+      POSTGRES_DB: stockwise
+    ports: ['54330:5432']
+    volumes: [db-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U stockwise']
+      interval: 5s
+      retries: 10
+
+  migrate:
+    build: { context: .., dockerfile: docker/Dockerfile.api, target: migrate }
+    environment:
+      DATABASE_URL: postgresql://stockwise:stockwise_local_dev@db:5432/stockwise
+    depends_on: { db: { condition: service_healthy } }
+
+  api:
+    build: { context: .., dockerfile: docker/Dockerfile.api, target: runtime }
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://stockwise:stockwise_local_dev@db:5432/stockwise
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Set JWT_ACCESS_SECRET (32+ random characters)}
+      COOKIE_SECURE: 'false'
+      SWAGGER_ENABLED: 'true'
+    ports: ['4000:4000']
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+volumes:
+  db-data:

@@ -1,0 +1,19 @@
+packages:
+  - apps/*
+
+# Dependency install scripts are opt-in. Only the packages listed as `true` may run one.
+# Anything not listed is skipped with a warning instead of failing the install — review the
+# warning and add the package here if it really needs its script.
+strictDepBuilds: false
+allowBuilds:
+  '@embedded-postgres/darwin-arm64': true
+  '@embedded-postgres/darwin-x64': true
+  '@embedded-postgres/linux-arm64': true
+  '@embedded-postgres/linux-x64': true
+  '@embedded-postgres/windows-x64': true
+  '@prisma/engines': true
+  esbuild: true
+  prisma: true
+  '@parcel/watcher': false
+  # Telemetry install script: not needed.
+  '@scarf/scarf': false

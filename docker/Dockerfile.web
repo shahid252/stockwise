@@ -1,0 +1,28 @@
+# syntax=docker/dockerfile:1.7
+# Stockwise web image: the built React app plus apps/web/server.mjs, which serves it and
+# forwards /api to the API. Build context: the repository root.
+#   docker build -f docker/Dockerfile.web --target runtime -t stockwise-web .
+# Runtime environment: API_ORIGIN (required), WEB_PROXY_SECRET, TRUST_PROXY_HOPS, PORT.
+
+FROM node:24-slim AS build
+ENV PNPM_HOME=/pnpm
+ENV PATH=$PNPM_HOME:$PATH
+# The pnpm version comes from `packageManager` in package.json.
+RUN corepack enable
+WORKDIR /repo
+COPY . .
+RUN pnpm install --frozen-lockfile --filter "@stockwise/web..."
+RUN pnpm --filter @stockwise/web build
+
+# ── Runtime: static files and a dependency-free Node server, non-root ─────────────────────────
+FROM node:24-slim AS runtime
+ENV NODE_ENV=production
+ENV PORT=8080
+WORKDIR /app
+COPY --from=build --chown=node:node /repo/apps/web/dist ./dist
+COPY --from=build --chown=node:node /repo/apps/web/server.mjs ./server.mjs
+USER node
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||8080)+'/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+CMD ["node", "server.mjs"]

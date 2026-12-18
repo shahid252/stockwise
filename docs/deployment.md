@@ -1,0 +1,82 @@
+# Deploying Stockwise
+
+Written for whoever deploys or releases Stockwise. Everything runs on **Clouzark**: the web app
+and the API are two Docker projects built from this repository, and the data lives in a Clouzark
+PostgreSQL database. The setup follows the RAVIYA project's Clouzark procedure.
+
+| Part | Clouzark project | Built from |
+| --- | --- | --- |
+| Web | `stockwise-web` (Docker) | `docker/Dockerfile.web`, target `runtime`, port 8080, health check `/healthz` |
+| API | `stockwise-api` (Docker) | `docker/Dockerfile.api`, target `runtime`, port 4000, health check `/api/v1/health/ready` |
+| Database | `stockwise-db` (PostgreSQL) | Prisma migrations in `apps/api/prisma/migrations` |
+
+**Every push to `main` deploys both projects to production.**
+
+## How the pieces talk
+
+The browser only ever talks to the web origin. `apps/web/server.mjs` serves the built app and
+forwards `/api/*` to the API, so the HttpOnly refresh cookie is first-party and CORS stays off.
+Because every browser request reaches the API from the web server, the web server also sends the
+visitor's IP with a shared secret (`WEB_PROXY_SECRET`); the API trusts that IP only when the
+secret matches, so rate limits apply per visitor.
+
+## Environment variables
+
+Set with `clouzark env add <KEY> -p <project>` (the value is read from stdin, so it does not land
+in shell history). List names with `clouzark env ls -p <project>`; values stay hidden.
+
+**stockwise-api**
+
+| Variable | Value |
+| --- | --- |
+| `NODE_ENV` | `production` |
+| `DATABASE_URL` | The database's **direct** connection string (`clouzark db url --db stockwise-db`), not the pooled one |
+| `JWT_ACCESS_SECRET` | 48+ random characters, unique to this environment |
+| `WEB_PROXY_SECRET` | 48+ random characters; the same value as on `stockwise-web` |
+| `SWAGGER_ENABLED` | `false` unless the API docs should be public |
+| `CORS_ALLOWED_ORIGINS` | Empty |
+
+**stockwise-web**
+
+| Variable | Value |
+| --- | --- |
+| `API_ORIGIN` | `https://stockwise-api.clouzark.app` |
+| `WEB_PROXY_SECRET` | The same value as on `stockwise-api` |
+| `TRUST_PROXY_HOPS` | `1` (Clouzark's load balancer in front of the web server) |
+
+Both servers refuse to start on a missing or malformed variable and print its name, never its
+value.
+
+## First-time setup (done on 18 December 2026)
+
+1. `clouzark db create stockwise-db --no-link`
+2. Apply migrations and create the first admin from a development machine, over the direct URL:
+
+   ```bash
+   DATABASE_URL='<direct url>' pnpm db:deploy
+   DATABASE_URL='<direct url>' SEED_DEMO_DATA=false \
+     SEED_ADMIN_EMAIL='<address>' SEED_ADMIN_PASSWORD='<strong temporary password>' pnpm db:seed
+   ```
+
+   `prisma/seed.ts` loads `apps/api/.env` as well, so always pass every `SEED_*` value on the
+   command line. Sign in, change the password under Settings › Account.
+3. Create the two Docker projects with `clouzark projects create` (repository root as `--root`,
+   the Dockerfile, target `runtime`, port and health check from the table above), then set the
+   variables and redeploy each project.
+
+## Releasing a new version
+
+1. Back up the database: `clouzark db backups create --db stockwise-db`.
+2. If the release has new migrations, apply them with `pnpm db:deploy` and the direct URL
+   **before** pushing to `main`, because the push deploys the API.
+3. Push to `main`. Watch `clouzark deployments ls -p stockwise-api` and `-p stockwise-web`.
+4. Check `https://stockwise-api.clouzark.app/api/v1/health/ready` and sign in on the web app.
+
+## Things to know
+
+- Follow long builds with `--no-wait` and `clouzark deployments ls`; the foreground wait can hang.
+- Clouzark keeps no runtime log for a deployment that fails to start. Run the image's command
+  locally against the same settings to find the cause (`node apps/web/server.mjs` with
+  `API_ORIGIN` set, or `node apps/api/dist/main.js`).
+- Roll back with `clouzark promote <previous deployment id>` (or `clouzark rollback`).
+- Run one API instance: rate-limit counters are kept in memory.

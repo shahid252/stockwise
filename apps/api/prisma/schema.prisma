@@ -1,0 +1,428 @@
+// Stockwise database schema.
+//
+// Conventions
+//   - snake_case in the database, camelCase in code (@map / @@map).
+//   - UUID v7 primary keys (time-ordered, so they index well).
+//   - Money is DECIMAL(12,2). Timestamps are timestamptz.
+//   - `products.quantity_on_hand` is written by StockService only, together with a
+//     `stock_movements` row in the same transaction. CHECK constraints that Prisma cannot
+//     express (non-negative stock, positive quantities, the single settings row) live in the
+//     migration SQL.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+  runtime      = "nodejs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ── Enums ────────────────────────────────────────────────────────────────────
+
+enum UserRole {
+  ADMIN
+  MANAGER
+  STAFF
+}
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+}
+
+enum SupplierStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum ProductStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum SalesOrderStatus {
+  PENDING
+  PROCESSING
+  FULFILLED
+  CANCELLED
+}
+
+enum PurchaseOrderStatus {
+  DRAFT
+  CONFIRMED
+  IN_TRANSIT
+  RECEIVED
+  CANCELLED
+}
+
+enum AdjustmentReason {
+  STOCK_RECEIVED
+  DAMAGED_GOODS
+  COUNT_CORRECTION
+  CUSTOMER_RETURN
+  THEFT_OR_LOSS
+  OTHER
+}
+
+enum AdjustmentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum StockMovementType {
+  OPENING_BALANCE
+  PURCHASE_RECEIPT
+  SALE
+  ADJUSTMENT
+}
+
+enum NotificationType {
+  LOW_STOCK
+  OUT_OF_STOCK
+  ADJUSTMENT_REVIEW
+}
+
+// ── People and sessions ──────────────────────────────────────────────────────
+
+model User {
+  id           String     @id @default(uuid(7)) @db.Uuid
+  /// Always stored in lower case.
+  email        String     @unique @db.VarChar(254)
+  name         String     @db.VarChar(120)
+  /// Argon2id hash. Never returned by the API.
+  passwordHash String     @map("password_hash")
+  role         UserRole   @default(STAFF)
+  status       UserStatus @default(ACTIVE)
+  lastLoginAt  DateTime?  @map("last_login_at") @db.Timestamptz(3)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  refreshTokens       RefreshToken[]
+  notifications       Notification[]
+  salesOrders         SalesOrder[]
+  purchaseOrders      PurchaseOrder[]
+  adjustmentsCreated  StockAdjustment[] @relation("AdjustmentCreatedBy")
+  adjustmentsReviewed StockAdjustment[] @relation("AdjustmentReviewedBy")
+  stockMovements      StockMovement[]
+
+  @@index([status, role])
+  @@map("users")
+}
+
+/// One row per issued refresh token. Only the SHA-256 hash of the token is stored.
+model RefreshToken {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash") @db.Char(64)
+  /// Tokens descended from one sign-in share a family; reuse of a rotated token revokes it all.
+  familyId  String    @map("family_id") @db.Uuid
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  /// Set when the token was rotated, signed out, or revoked.
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(3)
+  /// True when `revokedAt` was set by a normal rotation (not by sign-out or theft detection).
+  rotated   Boolean   @default(false)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+/// The single workspace settings row (id is always 1).
+model StoreSettings {
+  id                      Int      @id @default(1)
+  storeName               String   @default("Stockwise") @map("store_name") @db.VarChar(80)
+  contactEmail            String?  @map("contact_email") @db.VarChar(254)
+  phone                   String?  @db.VarChar(40)
+  address                 String?  @db.VarChar(300)
+  /// ISO 4217 code.
+  currency                String   @default("USD") @db.Char(3)
+  /// PNG, JPEG or WebP as a data URL (at most ~200 KB of image data).
+  logoDataUrl             String?  @map("logo_data_url")
+  lowStockAlertsEnabled   Boolean  @default(true) @map("low_stock_alerts_enabled")
+  /// Reorder level for products that do not set their own.
+  defaultReorderThreshold Int      @default(10) @map("default_reorder_threshold")
+  updatedAt               DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("store_settings")
+}
+
+// ── Catalog ──────────────────────────────────────────────────────────────────
+
+model Category {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  name        String   @unique @db.VarChar(60)
+  description String?  @db.VarChar(300)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  products Product[]
+
+  @@map("categories")
+}
+
+model Supplier {
+  id           String         @id @default(uuid(7)) @db.Uuid
+  name         String         @unique @db.VarChar(120)
+  contactName  String?        @map("contact_name") @db.VarChar(120)
+  email        String?        @db.VarChar(254)
+  phone        String?        @db.VarChar(40)
+  address      String?        @db.VarChar(300)
+  leadTimeDays Int?           @map("lead_time_days")
+  status       SupplierStatus @default(ACTIVE)
+  notes        String?        @db.VarChar(1000)
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  products       Product[]
+  purchaseOrders PurchaseOrder[]
+
+  @@index([status])
+  @@map("suppliers")
+}
+
+model Product {
+  id             String        @id @default(uuid(7)) @db.Uuid
+  /// Always stored in upper case.
+  sku            String        @unique @db.VarChar(40)
+  name           String        @db.VarChar(120)
+  description    String?       @db.VarChar(1000)
+  categoryId     String        @map("category_id") @db.Uuid
+  supplierId     String?       @map("supplier_id") @db.Uuid
+  unitPrice      Decimal       @map("unit_price") @db.Decimal(12, 2)
+  /// Moving average cost; updated when a purchase order is received.
+  costPrice      Decimal       @map("cost_price") @db.Decimal(12, 2)
+  /// Written only by StockService. CHECK (quantity_on_hand >= 0) in the migration.
+  quantityOnHand Int           @default(0) @map("quantity_on_hand")
+  /// Null means "use the workspace default reorder threshold".
+  reorderLevel   Int?          @map("reorder_level")
+  status         ProductStatus @default(ACTIVE)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  category           Category            @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  supplier           Supplier?           @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  salesOrderItems    SalesOrderItem[]
+  purchaseOrderItems PurchaseOrderItem[]
+  adjustments        StockAdjustment[]
+  movements          StockMovement[]
+
+  @@index([name])
+  @@index([categoryId])
+  @@index([supplierId])
+  @@index([status, quantityOnHand])
+  @@index([createdAt])
+  @@map("products")
+}
+
+// ── Customers and sales ──────────────────────────────────────────────────────
+
+model Customer {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  name        String    @db.VarChar(120)
+  /// Lower case; unique when present.
+  email       String?   @unique @db.VarChar(254)
+  phone       String?   @db.VarChar(40)
+  address     String?   @db.VarChar(300)
+  notes       String?   @db.VarChar(1000)
+  /// Denormalised from non-cancelled orders; recalculated whenever an order changes.
+  orderCount  Int       @default(0) @map("order_count")
+  totalSpent  Decimal   @default(0) @map("total_spent") @db.Decimal(14, 2)
+  lastOrderAt DateTime? @map("last_order_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  orders SalesOrder[]
+
+  @@index([name])
+  @@index([orderCount])
+  @@index([createdAt])
+  @@map("customers")
+}
+
+model SalesOrder {
+  id          String           @id @default(uuid(7)) @db.Uuid
+  /// Shown as SO-<number>. The sequence starts at 1001 (see the migration).
+  number      Int              @unique @default(autoincrement())
+  customerId  String           @map("customer_id") @db.Uuid
+  status      SalesOrderStatus @default(PENDING)
+  /// Total units across all lines.
+  itemCount   Int              @map("item_count")
+  total       Decimal          @db.Decimal(14, 2)
+  notes       String?          @db.VarChar(1000)
+  placedAt    DateTime         @default(now()) @map("placed_at") @db.Timestamptz(3)
+  processedAt DateTime?        @map("processed_at") @db.Timestamptz(3)
+  fulfilledAt DateTime?        @map("fulfilled_at") @db.Timestamptz(3)
+  cancelledAt DateTime?        @map("cancelled_at") @db.Timestamptz(3)
+  createdById String?          @map("created_by_id") @db.Uuid
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  customer  Customer         @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  createdBy User?            @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  items     SalesOrderItem[]
+  movements StockMovement[]
+
+  @@index([customerId, placedAt])
+  @@index([status, placedAt])
+  @@index([placedAt])
+  @@map("sales_orders")
+}
+
+model SalesOrderItem {
+  id        String  @id @default(uuid(7)) @db.Uuid
+  orderId   String  @map("order_id") @db.Uuid
+  productId String  @map("product_id") @db.Uuid
+  quantity  Int
+  unitPrice Decimal @map("unit_price") @db.Decimal(12, 2)
+  lineTotal Decimal @map("line_total") @db.Decimal(14, 2)
+
+  order   SalesOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product    @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@unique([orderId, productId])
+  @@index([productId])
+  @@map("sales_order_items")
+}
+
+// ── Purchasing ───────────────────────────────────────────────────────────────
+
+model PurchaseOrder {
+  id          String              @id @default(uuid(7)) @db.Uuid
+  /// Shown as PO-<number>. The sequence starts at 1001 (see the migration).
+  number      Int                 @unique @default(autoincrement())
+  supplierId  String              @map("supplier_id") @db.Uuid
+  status      PurchaseOrderStatus @default(DRAFT)
+  /// Total units ordered across all lines.
+  itemCount   Int                 @map("item_count")
+  total       Decimal             @db.Decimal(14, 2)
+  /// Expected delivery date (a calendar date, no time zone).
+  expectedAt  DateTime?           @map("expected_at") @db.Date
+  notes       String?             @db.VarChar(1000)
+  confirmedAt DateTime?           @map("confirmed_at") @db.Timestamptz(3)
+  shippedAt   DateTime?           @map("shipped_at") @db.Timestamptz(3)
+  receivedAt  DateTime?           @map("received_at") @db.Timestamptz(3)
+  cancelledAt DateTime?           @map("cancelled_at") @db.Timestamptz(3)
+  createdById String?             @map("created_by_id") @db.Uuid
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  supplier  Supplier            @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  createdBy User?               @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  items     PurchaseOrderItem[]
+  movements StockMovement[]
+
+  @@index([supplierId, createdAt])
+  @@index([status, expectedAt])
+  @@index([createdAt])
+  @@map("purchase_orders")
+}
+
+model PurchaseOrderItem {
+  id               String  @id @default(uuid(7)) @db.Uuid
+  purchaseOrderId  String  @map("purchase_order_id") @db.Uuid
+  productId        String  @map("product_id") @db.Uuid
+  quantity         Int
+  /// What actually arrived; set when the order is received.
+  receivedQuantity Int     @default(0) @map("received_quantity")
+  unitCost         Decimal @map("unit_cost") @db.Decimal(12, 2)
+  lineTotal        Decimal @map("line_total") @db.Decimal(14, 2)
+
+  purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  product       Product       @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@unique([purchaseOrderId, productId])
+  @@index([productId])
+  @@map("purchase_order_items")
+}
+
+// ── Stock ────────────────────────────────────────────────────────────────────
+
+model StockAdjustment {
+  id           String           @id @default(uuid(7)) @db.Uuid
+  /// Shown as ADJ-<number>. The sequence starts at 1001 (see the migration).
+  number       Int              @unique @default(autoincrement())
+  productId    String           @map("product_id") @db.Uuid
+  reason       AdjustmentReason
+  /// Signed and never zero: positive adds stock, negative removes it.
+  quantity     Int
+  note         String?          @db.VarChar(500)
+  status       AdjustmentStatus @default(PENDING)
+  createdById  String?          @map("created_by_id") @db.Uuid
+  reviewedById String?          @map("reviewed_by_id") @db.Uuid
+  reviewedAt   DateTime?        @map("reviewed_at") @db.Timestamptz(3)
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  product    Product        @relation(fields: [productId], references: [id], onDelete: Restrict)
+  createdBy  User?          @relation("AdjustmentCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  reviewedBy User?          @relation("AdjustmentReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+  movement   StockMovement?
+
+  @@index([productId, createdAt])
+  @@index([status, createdAt])
+  @@index([createdAt])
+  @@map("stock_adjustments")
+}
+
+/// Append-only ledger: one row for every change to a product's stock.
+model StockMovement {
+  id              String            @id @default(uuid(7)) @db.Uuid
+  productId       String            @map("product_id") @db.Uuid
+  type            StockMovementType
+  /// Signed quantity.
+  quantity        Int
+  /// On-hand quantity right after this movement.
+  balanceAfter    Int               @map("balance_after")
+  /// Value per unit moved: the purchase cost on receipts, otherwise the average cost then.
+  unitCost        Decimal           @map("unit_cost") @db.Decimal(12, 2)
+  /// The product's average cost right after this movement; with `balanceAfter` it lets any
+  /// past day's inventory value be rebuilt from the ledger.
+  costAfter       Decimal           @map("cost_after") @db.Decimal(12, 2)
+  /// Set for adjustments.
+  reason          AdjustmentReason?
+  salesOrderId    String?           @map("sales_order_id") @db.Uuid
+  purchaseOrderId String?           @map("purchase_order_id") @db.Uuid
+  adjustmentId    String?           @unique @map("adjustment_id") @db.Uuid
+  createdById     String?           @map("created_by_id") @db.Uuid
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  product       Product          @relation(fields: [productId], references: [id], onDelete: Cascade)
+  salesOrder    SalesOrder?      @relation(fields: [salesOrderId], references: [id], onDelete: Restrict)
+  purchaseOrder PurchaseOrder?   @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
+  adjustment    StockAdjustment? @relation(fields: [adjustmentId], references: [id], onDelete: Restrict)
+  createdBy     User?            @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([productId, createdAt])
+  @@index([createdAt])
+  @@index([type, createdAt])
+  @@index([salesOrderId])
+  @@index([purchaseOrderId])
+  @@map("stock_movements")
+}
+
+// ── Notifications ────────────────────────────────────────────────────────────
+
+model Notification {
+  id        String           @id @default(uuid(7)) @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  type      NotificationType
+  title     String           @db.VarChar(160)
+  message   String           @db.VarChar(400)
+  /// In-app path to open, e.g. /inventory/<id>.
+  link      String?          @db.VarChar(200)
+  readAt    DateTime?        @map("read_at") @db.Timestamptz(3)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+  @@map("notifications")
+}

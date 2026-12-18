@@ -1,0 +1,230 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+/* Shared variants and utilities the shadcn/ui components rely on (vendored from the shadcn CLI). */
+@import './styles/shadcn.css';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/space-grotesk';
+
+/*
+ * Stockwise design tokens — emerald and amber.
+ * Components never use raw hex values: they use the semantic names mapped below, so the whole
+ * product can be re-themed from this file.
+ */
+:root {
+  /* Surfaces */
+  --background: #ffffff;
+  --foreground: #12241d;
+  --card: #ffffff;
+  --card-foreground: #12241d;
+  --popover: #ffffff;
+  --popover-foreground: #12241d;
+
+  /* Brand */
+  --primary: #0f7a56; /* emerald: actions, active navigation, lead stat card */
+  --primary-foreground: #ffffff;
+  --forest: #0b3b2e; /* deep green: headings, trend-chart surface */
+  --forest-foreground: #eef6f1;
+  --signal: #f5a524; /* amber: chart highlight, active marker, avatar */
+  --signal-foreground: #3a2503;
+
+  /* Quiet surfaces */
+  --secondary: #f1f5f2; /* sage */
+  --secondary-foreground: #0b3b2e;
+  --muted: #f1f5f2;
+  --muted-foreground: #5b6f66;
+  --accent: #e6efe9; /* hover and selected rows */
+  --accent-foreground: #0b3b2e;
+
+  /* Lines */
+  --border: #dbe5df;
+  --input: #cbd8d0;
+  --ring: #0f7a56;
+
+  /* Status: a strong tone for text and icons, a soft tone for fills */
+  --success: #0b5c3f;
+  --success-soft: #d8f1e2;
+  --warning: #7a4b06;
+  --warning-soft: #fdebc8;
+  --danger: #a3182f;
+  --danger-soft: #fbdbe0;
+  --info: #14507a;
+  --info-soft: #d9eaf6;
+  --neutral: #3f4d47;
+  --neutral-soft: #e7ecea;
+  --destructive: #bd2038;
+
+  /*
+   * Chart marks. Each value passed the palette validator (lightness band, chroma floor,
+   * colour-vision separation) on the surface it is drawn on — change them only by re-running it.
+   *   emerald + amber on white / sage: all hard checks pass; amber is below 3:1 against the
+   *   surface, so every chart that uses it ships a legend and a table view.
+   *   amber-deep: the trend line on the forest surface.
+   */
+  --chart-emerald: #0f7a56;
+  --chart-amber: #ee9d1a;
+  --chart-amber-deep: #d78a11;
+  --chart-grid: #e3ebe6;
+  --chart-grid-on-forest: rgb(255 255 255 / 0.12);
+
+  --radius: 0.5rem;
+
+  --sidebar: #f1f5f2;
+  --sidebar-foreground: #2b3d35;
+  --sidebar-primary: #0f7a56;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e2ebe5;
+  --sidebar-accent-foreground: #0b3b2e;
+  --sidebar-border: #dbe5df;
+  --sidebar-ring: #0f7a56;
+}
+
+@theme inline {
+  --font-sans:
+    'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-heading: 'Space Grotesk Variable', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-forest: var(--forest);
+  --color-forest-foreground: var(--forest-foreground);
+  --color-signal: var(--signal);
+  --color-signal-foreground: var(--signal-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-neutral: var(--neutral);
+  --color-neutral-soft: var(--neutral-soft);
+  --color-destructive: var(--destructive);
+  --color-chart-emerald: var(--chart-emerald);
+  --color-chart-amber: var(--chart-amber);
+  --color-chart-amber-deep: var(--chart-amber-deep);
+  --color-chart-grid: var(--chart-grid);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  /* 8 px controls, 12 px cards. Nothing rounder, except pills. */
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
+  --radius-2xl: 1rem;
+  --radius-3xl: 1.25rem;
+  --radius-4xl: 1.5rem;
+
+  --shadow-card: 0 1px 2px 0 rgb(11 59 46 / 0.04);
+  --shadow-raised: 0 1px 2px 0 rgb(11 59 46 / 0.05), 0 4px 12px -2px rgb(11 59 46 / 0.06);
+  --shadow-overlay: 0 4px 6px -2px rgb(11 59 46 / 0.05), 0 16px 40px -8px rgb(11 59 46 / 0.18);
+
+  --breakpoint-xs: 26rem;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    @apply font-sans antialiased;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    scrollbar-gutter: stable;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings:
+      'cv05' 1,
+      'cv08' 1,
+      'ss03' 1;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-heading text-forest;
+    letter-spacing: -0.015em;
+  }
+
+  button:not(:disabled),
+  [role='button']:not(:disabled),
+  a[href] {
+    cursor: pointer;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--primary) 20%, transparent);
+  }
+
+  /* Number inputs: no spinner arrows, the steppers we need are explicit buttons. */
+  input[type='number']::-webkit-inner-spin-button,
+  input[type='number']::-webkit-outer-spin-button {
+    appearance: none;
+    margin: 0;
+  }
+  input[type='number'] {
+    appearance: textfield;
+  }
+}
+
+/* Uppercase, letter-spaced micro-label used for stat captions, table headers and breadcrumbs. */
+@utility eyebrow {
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/*
+ * Display numerals (stat values, chart headlines): the heading face with its default
+ * proportional figures. Tabular figures are for columns that must align — use `tabular-nums` there.
+ */
+@utility numeral {
+  font-family: var(--font-heading);
+  letter-spacing: -0.02em;
+}
+
+/* Thin, unobtrusive scrollbars for inner scroll areas. */
+@utility scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--foreground) 18%, transparent) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

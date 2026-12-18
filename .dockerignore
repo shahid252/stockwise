@@ -1,0 +1,17 @@
+**/node_modules
+**/dist
+**/coverage
+.git
+.data
+.tmp
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+**/*.tsbuildinfo
+apps/api/src/generated
+docs
+*.log
+*.pdf
