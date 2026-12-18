@@ -23,6 +23,9 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
         max: env.DATABASE_POOL_MAX,
         idleTimeoutMillis: 30_000,
         connectionTimeoutMillis: 10_000,
+        // Some hosts default the session to a local zone (Clouzark: Europe/Berlin). Day
+        // boundaries are computed in code, but any SQL date function must still see UTC.
+        options: '-c TimeZone=UTC',
       }),
       log: ['warn', 'error'],
     });
