@@ -1,0 +1,38 @@
+/* Colours for the public landing page only. The signed-in app keeps its own tokens (index.css). */
+.landing {
+  --lp-dark: #1b3a2d;
+  --lp-emerald: #3a7d5a;
+  --lp-amber: #eba93f;
+  --lp-tint: #f1f7f3;
+  --lp-muted: #5b6f66;
+  --lp-line: #d6e3db;
+  --lp-footer: #f5f6f5;
+  --lp-on-dark: #d3e4da;
+}
+.landing :focus-visible {
+  outline: 2px solid var(--lp-emerald);
+  outline-offset: 3px;
+}
+.landing .lp-on-dark :focus-visible,
+.landing .lp-on-dark:focus-visible {
+  outline-color: var(--lp-amber);
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing * {
+    scroll-behavior: auto !important;
+    transition: none !important;
+  }
+}
+
+/* The app styles every heading dark green; on this page a heading takes the colour of the surface it sits on. */
+.landing :is(h1, h2, h3, h4) {
+  color: inherit;
+}
+
+/* Page width: the same proportions as the design (content fills about 87% of the page, never edge to edge). */
+.landing .lp-container {
+  width: 100%;
+  max-width: 1900px;
+  margin-inline: auto;
+  padding-inline: clamp(1.25rem, 6.67vw, 8rem);
+}

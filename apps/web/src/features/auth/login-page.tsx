@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowLeftRightIcon, ChartColumnIcon, PackageIcon } from 'lucide-react';
 import { useForm } from 'react-hook-form';
+import { Link } from 'react-router';
 import { z } from 'zod';
 import { FormError, FormField } from '@/components/common/form-field';
 import { PasswordInput } from '@/components/common/password-input';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useSignupEnabled } from '@/features/auth/api';
+import { AuthShell } from '@/features/auth/auth-shell';
 import { useAuth } from '@/features/auth/auth-context';
 import { ApiError, errorMessage } from '@/lib/api-client';
 
@@ -17,22 +19,20 @@ const schema = z.object({
 
 type LoginValues = z.infer<typeof schema>;
 
-const HIGHLIGHTS = [
-  { icon: PackageIcon, text: 'Every product, stock level and reorder point in one place' },
-  { icon: ArrowLeftRightIcon, text: 'A traceable reason behind every stock change' },
-  { icon: ChartColumnIcon, text: 'Inventory value, turnover and sell-through at a glance' },
-];
-
 function signInError(error: unknown): string {
   if (error instanceof ApiError) {
-    if (error.status === 401) return 'That email and password do not match. Check both and try again.';
+    if (error.status === 401)
+      return 'That email and password do not match. Check both and try again.';
     if (error.status === 429) return 'Too many attempts. Wait a minute, then try again.';
   }
   return errorMessage(error);
 }
 
+const link = 'font-medium text-primary underline-offset-4 hover:underline';
+
 export default function LoginPage() {
   const { signIn } = useAuth();
+  const signup = useSignupEnabled();
   const [formError, setFormError] = useState<string | null>(null);
   const form = useForm<LoginValues>({
     resolver: zodResolver(schema),
@@ -52,83 +52,45 @@ export default function LoginPage() {
   });
 
   return (
-    <div className="grid min-h-dvh lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      <aside className="relative hidden flex-col justify-between bg-forest p-12 text-forest-foreground lg:flex xl:p-16">
-        <div className="flex items-center gap-3">
-          <span
-            aria-hidden="true"
-            className="flex size-9 items-center justify-center rounded-lg bg-primary font-heading text-lg font-semibold text-white"
-          >
-            S
-          </span>
-          <span className="font-heading text-xl font-semibold tracking-tight text-white">stockwise</span>
-        </div>
+    <AuthShell title="Sign in" description="Use the email and password for your workspace account.">
+      <form onSubmit={(event) => void onSubmit(event)} noValidate className="space-y-5">
+        <FormField label="Email" error={errors.email?.message}>
+          <Input
+            type="email"
+            autoComplete="username"
+            inputMode="email"
+            autoFocus
+            placeholder="you@company.com"
+            {...form.register('email')}
+          />
+        </FormField>
 
-        <div className="max-w-md">
-          <p className="eyebrow text-signal">Inventory, in focus</p>
-          <h2 className="mt-4 text-4xl leading-[1.15] font-medium text-balance text-white">
-            Know what you have, what is moving, and what needs attention.
-          </h2>
-          <ul className="mt-10 space-y-5">
-            {HIGHLIGHTS.map(({ icon: Icon, text }) => (
-              <li key={text} className="flex items-start gap-3.5 text-[0.9375rem] text-forest-foreground/85">
-                <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/8">
-                  <Icon className="size-4 text-signal" aria-hidden="true" />
-                </span>
-                <span className="pt-1">{text}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <FormField label="Password" error={errors.password?.message}>
+          <PasswordInput autoComplete="current-password" {...form.register('password')} />
+        </FormField>
 
-        <p className="text-sm text-forest-foreground/60">Inventory management for growing stores.</p>
-      </aside>
+        <FormError message={formError} />
 
-      <main className="flex items-center justify-center px-5 py-12 sm:px-8">
-        <div className="w-full max-w-sm">
-          <div className="mb-10 flex items-center gap-3 lg:hidden">
-            <span
-              aria-hidden="true"
-              className="flex size-9 items-center justify-center rounded-lg bg-primary font-heading text-lg font-semibold text-white"
-            >
-              S
-            </span>
-            <span className="font-heading text-xl font-semibold tracking-tight text-forest">stockwise</span>
-          </div>
+        <Button type="submit" size="lg" className="w-full" loading={isSubmitting}>
+          Sign in
+        </Button>
+      </form>
 
-          <h1 className="text-[1.75rem] leading-9 font-medium">Sign in</h1>
-          <p className="mt-1.5 text-[0.9375rem] text-muted-foreground">
-            Use the email and password for your workspace account.
-          </p>
+      {signup.data?.enabled && (
+        <p className="mt-6 text-sm text-muted-foreground">
+          New here?{' '}
+          <Link to="/signup" className={link}>
+            Create an account
+          </Link>
+        </p>
+      )}
 
-          <form onSubmit={(event) => void onSubmit(event)} noValidate className="mt-8 space-y-5">
-            <FormField label="Email" error={errors.email?.message}>
-              <Input
-                type="email"
-                autoComplete="username"
-                inputMode="email"
-                autoFocus
-                placeholder="you@company.com"
-                {...form.register('email')}
-              />
-            </FormField>
-
-            <FormField label="Password" error={errors.password?.message}>
-              <PasswordInput autoComplete="current-password" {...form.register('password')} />
-            </FormField>
-
-            <FormError message={formError} />
-
-            <Button type="submit" size="lg" className="w-full" loading={isSubmitting}>
-              Sign in
-            </Button>
-          </form>
-
-          <p className="mt-6 text-sm text-muted-foreground">
-            Forgot your password? A workspace admin can reset it from Settings › Team.
-          </p>
-        </div>
-      </main>
-    </div>
+      <p className="mt-4 text-sm text-muted-foreground">
+        Forgot your password?{' '}
+        <Link to="/forgot-password" className={link}>
+          Reset it by email
+        </Link>
+      </p>
+    </AuthShell>
   );
 }

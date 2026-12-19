@@ -12,7 +12,7 @@ export function NotFoundPage() {
       description="The link may be out of date, or the record may have been deleted."
       action={
         <Button asChild>
-          <Link to="/">Back to overview</Link>
+          <Link to="/dashboard">Back to overview</Link>
         </Button>
       }
       className="min-h-[60vh]"

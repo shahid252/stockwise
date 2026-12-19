@@ -7,7 +7,15 @@ import type { AuthUser } from '../../common/request-context';
 import { ApiData } from '../../common/swagger';
 import { ENV, type Env } from '../../config/env';
 import { UserView } from '../users/user.dto';
-import { ChangePasswordDto, LoginDto, SessionView, UpdateProfileDto } from './auth.dto';
+import {
+  ChangePasswordDto,
+  ForgotPasswordDto,
+  LoginDto,
+  ResetPasswordDto,
+  SessionView,
+  SignupDto,
+  UpdateProfileDto,
+} from './auth.dto';
 import { AuthService, type IssuedSession } from './auth.service';
 
 export const REFRESH_COOKIE = 'sw_refresh';
@@ -45,17 +53,68 @@ export class AuthController {
   @HttpCode(200)
   @ApiOperation({ summary: 'Sign in with email and password' })
   @ApiData(SessionView)
-  async login(@Body() dto: LoginDto, @Res({ passthrough: true }) res: Response): Promise<SessionView> {
+  async login(
+    @Body() dto: LoginDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<SessionView> {
     return this.respond(res, await this.auth.login(dto.email, dto.password));
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post('signup')
+  @HttpCode(201)
+  @ApiOperation({ summary: 'Create a Staff account and sign in (only when ALLOW_SIGNUP is on)' })
+  @ApiData(SessionView)
+  async signup(
+    @Body() dto: SignupDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<SessionView> {
+    return this.respond(res, await this.auth.signup(dto));
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post('forgot-password')
+  @HttpCode(204)
+  @ApiOperation({
+    summary:
+      'Email a password-reset link. Answers the same whether or not the email has an account',
+  })
+  @ApiNoContentResponse()
+  async forgotPassword(@Body() dto: ForgotPasswordDto): Promise<void> {
+    await this.auth.forgotPassword(dto.email);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('reset-password')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Choose a new password with a reset link; signs out every device' })
+  @ApiNoContentResponse()
+  async resetPassword(@Body() dto: ResetPasswordDto): Promise<void> {
+    await this.auth.resetPassword(dto);
+  }
+
+  @Public()
+  @Get('signup-status')
+  @ApiOperation({ summary: 'Whether public sign-up is turned on' })
+  signupStatus(): { enabled: boolean } {
+    return { enabled: this.auth.signupEnabled() };
   }
 
   @Public()
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
   @Post('refresh')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Exchange the refresh cookie for a new access token (rotates the cookie)' })
+  @ApiOperation({
+    summary: 'Exchange the refresh cookie for a new access token (rotates the cookie)',
+  })
   @ApiData(SessionView)
-  async refresh(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<SessionView> {
+  async refresh(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<SessionView> {
     try {
       return this.respond(res, await this.auth.refresh(AuthController.token(req)));
     } catch (error) {

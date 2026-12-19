@@ -13,12 +13,13 @@ import { can, type Permission } from '@/lib/permissions';
 import { queryClient } from '@/lib/query-client';
 import type { AuthSession, User } from '@/types/api';
 
-type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated';
+export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated';
 
 interface AuthContextValue {
   status: AuthStatus;
   user: User | null;
   signIn: (email: string, password: string) => Promise<void>;
+  signUp: (name: string, email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   /** Replace the cached user after the profile was edited. */
   setUser: (user: User) => void;
@@ -80,6 +81,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus('authenticated');
   }, []);
 
+  const signUp = useCallback(async (name: string, email: string, password: string) => {
+    const result = await api.post<AuthSession>(
+      '/auth/signup',
+      { name, email, password },
+      { skipAuthRefresh: true },
+    );
+    session.setAccessToken(result.accessToken);
+    queryClient.clear();
+    setUser(result.user);
+    setStatus('authenticated');
+  }, []);
+
   const signOut = useCallback(async () => {
     try {
       await api.post('/auth/logout', undefined, { skipAuthRefresh: true });
@@ -94,11 +107,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       status,
       user,
       signIn,
+      signUp,
       signOut,
       setUser,
       can: (permission) => can(user?.role, permission),
     }),
-    [status, user, signIn, signOut],
+    [status, user, signIn, signUp, signOut],
   );
 
   return <AuthContext value={value}>{children}</AuthContext>;
