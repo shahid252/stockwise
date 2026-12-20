@@ -51,13 +51,14 @@ export class UsersService {
     return new Page(users.map(toUserView), total, query);
   }
 
-  async create(dto: CreateUserDto): Promise<UserView> {
+  async create(dto: CreateUserDto, actor?: AuthUser): Promise<UserView> {
     await this.assertEmailFree(dto.email);
     const user = await this.prisma.client.user.create({
       data: {
         name: dto.name,
         email: dto.email,
         role: dto.role,
+        createdById: actor?.id,
         passwordHash: await hashPassword(dto.password),
       },
     });

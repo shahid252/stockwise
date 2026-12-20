@@ -23,6 +23,7 @@ import { StockAdjustmentsModule } from './modules/stock-adjustments/stock-adjust
 import { SuppliersModule } from './modules/suppliers/suppliers';
 import { HealthController } from './modules/health/health.controller';
 import { SettingsModule } from './modules/settings/settings.module';
+import { SetupGuideModule } from './modules/setup-guide/setup-guide.module';
 import { UsersModule } from './modules/users/users.module';
 
 @Module({
@@ -40,6 +41,7 @@ import { UsersModule } from './modules/users/users.module';
     MailModule,
     AuthModule,
     SettingsModule,
+    SetupGuideModule,
     UsersModule,
     NotificationsModule,
     InventoryModule,
