@@ -89,29 +89,31 @@ enum NotificationType {
 // ── People and sessions ──────────────────────────────────────────────────────
 
 model User {
-  id           String     @id @default(uuid(7)) @db.Uuid
+  id             String     @id @default(uuid(7)) @db.Uuid
   /// Always stored in lower case.
-  email        String     @unique @db.VarChar(254)
-  name         String     @db.VarChar(120)
+  email          String     @unique @db.VarChar(254)
+  name           String     @db.VarChar(120)
   /// Captured at sign-up; optional because seeded and admin-created users do not have them.
-  companyName  String?    @map("company_name") @db.VarChar(120)
-  phone        String?    @db.VarChar(30)
-  country      String?    @db.VarChar(80)
+  companyName    String?    @map("company_name") @db.VarChar(120)
+  phone          String?    @db.VarChar(30)
+  country        String?    @db.VarChar(80)
+  /// What the shop sells, picked at sign-up.
+  shopCategories String[]   @default([]) @map("shop_categories")
   /// Argon2id hash. Never returned by the API.
-  passwordHash String     @map("password_hash")
-  role         UserRole   @default(STAFF)
-  status       UserStatus @default(ACTIVE)
-  lastLoginAt  DateTime?  @map("last_login_at") @db.Timestamptz(3)
-  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  passwordHash   String     @map("password_hash")
+  role           UserRole   @default(STAFF)
+  status         UserStatus @default(ACTIVE)
+  lastLoginAt    DateTime?  @map("last_login_at") @db.Timestamptz(3)
+  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   refreshTokens       RefreshToken[]
   passwordResets      PasswordResetToken[]
   notifications       Notification[]
   salesOrders         SalesOrder[]
   purchaseOrders      PurchaseOrder[]
-  adjustmentsCreated  StockAdjustment[] @relation("AdjustmentCreatedBy")
-  adjustmentsReviewed StockAdjustment[] @relation("AdjustmentReviewedBy")
+  adjustmentsCreated  StockAdjustment[]    @relation("AdjustmentCreatedBy")
+  adjustmentsReviewed StockAdjustment[]    @relation("AdjustmentReviewedBy")
   stockMovements      StockMovement[]
 
   @@index([status, role])

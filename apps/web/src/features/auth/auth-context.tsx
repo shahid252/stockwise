@@ -20,6 +20,7 @@ export interface SignUpInput {
   companyName?: string;
   phone?: string;
   country?: string;
+  shopCategories?: string[];
 }
 
 export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated';

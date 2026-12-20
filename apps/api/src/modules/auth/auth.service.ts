@@ -83,6 +83,7 @@ export class AuthService {
         companyName: dto.companyName || null,
         phone: dto.phone || null,
         country: dto.country || null,
+        shopCategories: [...new Set(dto.shopCategories ?? [])],
         role: 'STAFF',
         passwordHash: await hashPassword(dto.password),
       },

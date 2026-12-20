@@ -72,6 +72,7 @@ describe('Public sign-up when ALLOW_SIGNUP is on', () => {
       companyName: ' Acme Traders ',
       phone: '+92 300 1234567',
       country: 'Pakistan',
+      shopCategories: ['Mobile Repair', 'Mobile Accessories', 'Mobile Repair'],
     };
     await ctx.http().post('/api/v1/auth/signup').send(profile).expect(201);
     const saved = await ctx.prisma.client.user.findUniqueOrThrow({
@@ -81,12 +82,18 @@ describe('Public sign-up when ALLOW_SIGNUP is on', () => {
       companyName: 'Acme Traders',
       phone: '+92 300 1234567',
       country: 'Pakistan',
+      shopCategories: ['Mobile Repair', 'Mobile Accessories'],
     });
 
     await ctx
       .http()
       .post('/api/v1/auth/signup')
       .send({ ...profile, email: 'bad.phone@test.example', phone: 'call me' })
+      .expect(400);
+    await ctx
+      .http()
+      .post('/api/v1/auth/signup')
+      .send({ ...profile, email: 'bad.type@test.example', shopCategories: ['Spaceships'] })
       .expect(400);
   });
 

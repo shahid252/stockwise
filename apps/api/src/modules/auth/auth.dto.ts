@@ -1,6 +1,40 @@
 import { Transform } from 'class-transformer';
-import { IsEmail, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsEmail,
+  IsIn,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 import { PASSWORD_MAX, PASSWORD_MIN, UserView } from '../users/user.dto';
+
+/** The shop types offered on the sign-up screen. Keep in step with the web sign-up page. */
+export const SHOP_CATEGORIES = [
+  'Grocery & Supermarket',
+  'Clothing & Fashion',
+  'Footwear',
+  'Mobile Repair',
+  'Mobile Accessories',
+  'Electronics & Appliances',
+  'Pharmacy & Health',
+  'Cosmetics & Beauty',
+  'Hardware & Tools',
+  'Stationery & Books',
+  'Bakery & Sweets',
+  'Fruits & Vegetables',
+  'Meat & Poultry',
+  'Furniture & Home Decor',
+  'Toys & Baby Products',
+  'Jewellery & Accessories',
+  'Auto Parts & Accessories',
+  'Sports & Fitness',
+  'Wholesale & Distribution',
+  'Others',
+];
 
 export class LoginDto {
   @Transform(({ value }: { value: unknown }) =>
@@ -52,6 +86,12 @@ export class SignupDto {
   @IsString()
   @MaxLength(80)
   country?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(SHOP_CATEGORIES.length)
+  @IsIn(SHOP_CATEGORIES, { each: true, message: 'Choose from the listed shop types.' })
+  shopCategories?: string[];
 }
 
 export class ForgotPasswordDto {
