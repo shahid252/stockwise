@@ -89,25 +89,35 @@ enum NotificationType {
 // ── People and sessions ──────────────────────────────────────────────────────
 
 model User {
-  id           String     @id @default(uuid(7)) @db.Uuid
+  id             String     @id @default(uuid(7)) @db.Uuid
   /// Always stored in lower case.
-  email        String     @unique @db.VarChar(254)
-  name         String     @db.VarChar(120)
+  email          String     @unique @db.VarChar(254)
+  name           String     @db.VarChar(120)
+  /// Captured at sign-up; optional because seeded and admin-created users do not have them.
+  companyName    String?    @map("company_name") @db.VarChar(120)
+  phone          String?    @db.VarChar(30)
+  country        String?    @db.VarChar(80)
+  /// What the shop sells, picked at sign-up.
+  /// Where the person is in the "How to use Stockwise" guide: panel state and steps ticked by hand.
+  setupGuide     Json?      @map("setup_guide")
+  /// The admin who added this member, if an admin did (not set for self sign-ups).
+  createdById    String?    @map("created_by_id") @db.Uuid
+  shopCategories String[]   @default([]) @map("shop_categories")
   /// Argon2id hash. Never returned by the API.
-  passwordHash String     @map("password_hash")
-  role         UserRole   @default(STAFF)
-  status       UserStatus @default(ACTIVE)
-  lastLoginAt  DateTime?  @map("last_login_at") @db.Timestamptz(3)
-  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  passwordHash   String     @map("password_hash")
+  role           UserRole   @default(STAFF)
+  status         UserStatus @default(ACTIVE)
+  lastLoginAt    DateTime?  @map("last_login_at") @db.Timestamptz(3)
+  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   refreshTokens       RefreshToken[]
   passwordResets      PasswordResetToken[]
   notifications       Notification[]
   salesOrders         SalesOrder[]
   purchaseOrders      PurchaseOrder[]
-  adjustmentsCreated  StockAdjustment[] @relation("AdjustmentCreatedBy")
-  adjustmentsReviewed StockAdjustment[] @relation("AdjustmentReviewedBy")
+  adjustmentsCreated  StockAdjustment[]    @relation("AdjustmentCreatedBy")
+  adjustmentsReviewed StockAdjustment[]    @relation("AdjustmentReviewedBy")
   stockMovements      StockMovement[]
 
   @@index([status, role])
@@ -155,19 +165,21 @@ model RefreshToken {
 
 /// The single workspace settings row (id is always 1).
 model StoreSettings {
-  id                      Int      @id @default(1)
-  storeName               String   @default("Stockwise") @map("store_name") @db.VarChar(80)
-  contactEmail            String?  @map("contact_email") @db.VarChar(254)
-  phone                   String?  @db.VarChar(40)
-  address                 String?  @db.VarChar(300)
+  id                      Int       @id @default(1)
+  storeName               String    @default("Stockwise") @map("store_name") @db.VarChar(80)
+  contactEmail            String?   @map("contact_email") @db.VarChar(254)
+  phone                   String?   @db.VarChar(40)
+  address                 String?   @db.VarChar(300)
   /// ISO 4217 code.
-  currency                String   @default("USD") @db.Char(3)
+  currency                String    @default("USD") @db.Char(3)
   /// PNG, JPEG or WebP as a data URL (at most ~200 KB of image data).
-  logoDataUrl             String?  @map("logo_data_url")
-  lowStockAlertsEnabled   Boolean  @default(true) @map("low_stock_alerts_enabled")
+  logoDataUrl             String?   @map("logo_data_url")
+  lowStockAlertsEnabled   Boolean   @default(true) @map("low_stock_alerts_enabled")
   /// Reorder level for products that do not set their own.
-  defaultReorderThreshold Int      @default(10) @map("default_reorder_threshold")
-  updatedAt               DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  defaultReorderThreshold Int       @default(10) @map("default_reorder_threshold")
+  /// Set the first time an admin saves the workspace settings.
+  configuredAt            DateTime? @map("configured_at") @db.Timestamptz(3)
+  updatedAt               DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@map("store_settings")
 }

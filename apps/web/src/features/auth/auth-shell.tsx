@@ -16,10 +16,16 @@ const HIGHLIGHTS = [
 export function AuthShell({
   title,
   description,
+  header,
+  wide = false,
   children,
 }: {
   title: string;
   description?: ReactNode;
+  /** Shown above the title, for example a step indicator. */
+  header?: ReactNode;
+  /** A wider card, for screens with a grid of choices. */
+  wide?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -62,7 +68,7 @@ export function AuthShell({
         </p>
       </aside>
 
-      <main className="flex flex-col bg-muted/60 px-5 py-6 sm:px-8">
+      <main className="flex min-w-0 flex-col bg-muted/60 px-5 py-6 sm:px-8">
         <div>
           <Button asChild variant="outline" size="sm">
             <Link to="/">
@@ -72,7 +78,9 @@ export function AuthShell({
           </Button>
         </div>
         <div className="flex flex-1 items-center justify-center py-8">
-          <div className="w-full max-w-md rounded-2xl border border-border bg-card p-7 shadow-[0_20px_50px_-24px_rgb(18_36_29/0.3)] sm:p-9">
+          <div
+            className={`w-full ${wide ? 'max-w-xl' : 'max-w-md'} rounded-2xl border border-border bg-card p-7 shadow-[0_20px_50px_-24px_rgb(18_36_29/0.3)] sm:p-9`}
+          >
             <div className="mb-8 flex items-center gap-3 lg:hidden">
               <span
                 aria-hidden="true"
@@ -85,6 +93,7 @@ export function AuthShell({
               </span>
             </div>
 
+            {header && <div className="mb-6">{header}</div>}
             <h1 className="text-[1.75rem] leading-9 font-medium">{title}</h1>
             {description && (
               <p className="mt-1.5 text-[0.9375rem] text-muted-foreground">{description}</p>

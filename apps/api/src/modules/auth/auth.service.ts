@@ -80,6 +80,12 @@ export class AuthService {
       data: {
         name: dto.name,
         email: dto.email,
+        companyName: dto.companyName || null,
+        phone: dto.phone || null,
+        country: dto.country || null,
+        shopCategories: [...new Set(dto.shopCategories ?? [])],
+        // A new sign-up is welcomed with the setup guide; everyone else starts with it closed.
+        setupGuide: { panel: 'welcome', manual: [], activeStep: null },
         role: 'STAFF',
         passwordHash: await hashPassword(dto.password),
       },
