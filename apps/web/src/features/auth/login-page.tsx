@@ -77,12 +77,12 @@ export default function LoginPage() {
       </form>
 
       {signup.data?.enabled && (
-        <p className="mt-6 text-sm text-muted-foreground">
-          New here?{' '}
-          <Link to="/signup" className={link}>
-            Create an account
-          </Link>
-        </p>
+        <div className="mt-6 border-t border-border pt-5">
+          <p className="mb-3 text-sm text-muted-foreground">New to Stockwise?</p>
+          <Button asChild variant="outline" size="lg" className="w-full">
+            <Link to="/signup">Create an account</Link>
+          </Button>
+        </div>
       )}
 
       <p className="mt-4 text-sm text-muted-foreground">

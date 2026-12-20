@@ -64,6 +64,32 @@ describe('Public sign-up when ALLOW_SIGNUP is on', () => {
       .expect(200);
   });
 
+  it('saves the company, phone and country, and rejects a bad phone number', async () => {
+    const profile = {
+      name: 'Profile Person',
+      email: 'profile@test.example',
+      password: PASSWORD,
+      companyName: ' Acme Traders ',
+      phone: '+92 300 1234567',
+      country: 'Pakistan',
+    };
+    await ctx.http().post('/api/v1/auth/signup').send(profile).expect(201);
+    const saved = await ctx.prisma.client.user.findUniqueOrThrow({
+      where: { email: 'profile@test.example' },
+    });
+    expect(saved).toMatchObject({
+      companyName: 'Acme Traders',
+      phone: '+92 300 1234567',
+      country: 'Pakistan',
+    });
+
+    await ctx
+      .http()
+      .post('/api/v1/auth/signup')
+      .send({ ...profile, email: 'bad.phone@test.example', phone: 'call me' })
+      .expect(400);
+  });
+
   it('ignores a role sent by the caller: nobody can sign up as an admin', async () => {
     const res = await ctx
       .http()

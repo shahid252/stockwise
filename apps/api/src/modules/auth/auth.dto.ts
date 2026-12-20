@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsEmail, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 import { PASSWORD_MAX, PASSWORD_MIN, UserView } from '../users/user.dto';
 
 export class LoginDto {
@@ -34,6 +34,24 @@ export class SignupDto {
   @MinLength(PASSWORD_MIN, { message: `Use at least ${PASSWORD_MIN} characters.` })
   @MaxLength(PASSWORD_MAX, { message: `Use at most ${PASSWORD_MAX} characters.` })
   password: string;
+
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MaxLength(120, { message: 'Keep the company name under 120 characters.' })
+  companyName?: string;
+
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @Matches(/^\+?[0-9 ()-]{6,30}$/, { message: 'Enter a valid phone number.' })
+  phone?: string;
+
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MaxLength(80)
+  country?: string;
 }
 
 export class ForgotPasswordDto {

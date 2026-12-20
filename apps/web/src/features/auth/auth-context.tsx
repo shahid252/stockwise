@@ -13,13 +13,22 @@ import { can, type Permission } from '@/lib/permissions';
 import { queryClient } from '@/lib/query-client';
 import type { AuthSession, User } from '@/types/api';
 
+export interface SignUpInput {
+  name: string;
+  email: string;
+  password: string;
+  companyName?: string;
+  phone?: string;
+  country?: string;
+}
+
 export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated';
 
 interface AuthContextValue {
   status: AuthStatus;
   user: User | null;
   signIn: (email: string, password: string) => Promise<void>;
-  signUp: (name: string, email: string, password: string) => Promise<void>;
+  signUp: (input: SignUpInput) => Promise<void>;
   signOut: () => Promise<void>;
   /** Replace the cached user after the profile was edited. */
   setUser: (user: User) => void;
@@ -81,12 +90,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus('authenticated');
   }, []);
 
-  const signUp = useCallback(async (name: string, email: string, password: string) => {
-    const result = await api.post<AuthSession>(
-      '/auth/signup',
-      { name, email, password },
-      { skipAuthRefresh: true },
-    );
+  const signUp = useCallback(async (input: SignUpInput) => {
+    const result = await api.post<AuthSession>('/auth/signup', input, { skipAuthRefresh: true });
     session.setAccessToken(result.accessToken);
     queryClient.clear();
     setUser(result.user);
