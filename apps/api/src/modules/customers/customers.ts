@@ -24,6 +24,8 @@ export class CustomerView {
   orderCount: number;
   totalSpent: number;
   lastOrderAt: Date | null;
+  /** What the customer owes on udhaar now; null if they have never taken udhaar. */
+  udhaarBalance: number | null;
   /** NEW = at most one order; RETURNING = two or more. Cancelled orders do not count. */
   type: CustomerType;
   createdAt: Date;
@@ -38,7 +40,7 @@ export class CustomerStatsView {
   newThisMonth: number;
 }
 
-export function toCustomerView(customer: Customer): CustomerView {
+export function toCustomerView(customer: Customer, udhaarBalance: number | null = null): CustomerView {
   return {
     id: customer.id,
     name: customer.name,
@@ -49,6 +51,7 @@ export function toCustomerView(customer: Customer): CustomerView {
     orderCount: customer.orderCount,
     totalSpent: num(customer.totalSpent),
     lastOrderAt: customer.lastOrderAt,
+    udhaarBalance,
     type: customer.orderCount >= 2 ? 'RETURNING' : 'NEW',
     createdAt: customer.createdAt,
     updatedAt: customer.updatedAt,
@@ -149,7 +152,13 @@ export class CustomersService {
       this.prisma.client.customer.findMany({ where, orderBy: [orderBy, { id: 'asc' }], ...pageArgs(query) }),
       this.prisma.client.customer.count({ where }),
     ]);
-    return new Page(rows.map(toCustomerView), total, query);
+    const sums = await this.prisma.client.customerLedgerEntry.groupBy({
+      by: ['customerId'],
+      where: { customerId: { in: rows.map((row) => row.id) } },
+      _sum: { amount: true },
+    });
+    const owed = new Map(sums.map((row) => [row.customerId, round2(num(row._sum.amount))]));
+    return new Page(rows.map((row) => toCustomerView(row, owed.get(row.id) ?? null)), total, query);
   }
 
   async get(id: string): Promise<CustomerView> {

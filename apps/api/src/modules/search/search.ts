@@ -69,7 +69,7 @@ export class SearchService {
         quantityOnHand: p.quantityOnHand,
         stockStatus: stockStatus(p.quantityOnHand, p.reorderLevel, settings.defaultReorderThreshold),
       })),
-      orders: orders.map((o) => ({ id: o.id, code: orderCode(o.number), customerName: o.customer.name, status: o.status })),
+      orders: orders.map((o) => ({ id: o.id, code: orderCode(o.number), customerName: o.customer?.name ?? 'Walk-in', status: o.status })),
       purchaseOrders: purchaseOrders.map((o) => ({ id: o.id, code: purchaseOrderCode(o.number), supplierName: o.supplier.name, status: o.status })),
       suppliers: suppliers.map((s) => ({ id: s.id, name: s.name })),
       customers: customers.map((c) => ({ id: c.id, name: c.name, email: c.email })),

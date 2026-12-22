@@ -53,6 +53,7 @@ export class SettingsService {
         logoDataUrl: dto.logoDataUrl,
         lowStockAlertsEnabled: dto.lowStockAlertsEnabled,
         defaultReorderThreshold: dto.defaultReorderThreshold,
+        configuredAt: new Date(),
       },
     });
     return toSettingsView(settings);
