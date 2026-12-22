@@ -123,7 +123,7 @@ export default function OrderFormPage() {
             quantity: item.quantity ?? 0,
           })),
         });
-        toast.success(`${order.code} created for ${order.customer.name}`);
+        toast.success(`${order.code} created for ${order.customer?.name ?? 'walk-in'}`);
         void navigate(`/orders/${order.id}`, { replace: true });
       } catch (error) {
         const shortages = errorDetails(error).filter((detail) => detail.productId);

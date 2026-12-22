@@ -18,6 +18,8 @@ import { OrdersModule } from './modules/orders/orders.controller';
 import { ProductsModule } from './modules/products/products.controller';
 import { PurchaseOrdersModule } from './modules/purchase-orders/purchase-orders.controller';
 import { ReportsModule } from './modules/reports/reports';
+import { SalesModule } from './modules/sales/sales.module';
+import { UdhaarModule } from './modules/udhaar/udhaar.module';
 import { SearchModule } from './modules/search/search';
 import { StockAdjustmentsModule } from './modules/stock-adjustments/stock-adjustments';
 import { SuppliersModule } from './modules/suppliers/suppliers';
@@ -41,6 +43,8 @@ import { UsersModule } from './modules/users/users.module';
     MailModule,
     AuthModule,
     SettingsModule,
+    SalesModule,
+    UdhaarModule,
     SetupGuideModule,
     UsersModule,
     NotificationsModule,

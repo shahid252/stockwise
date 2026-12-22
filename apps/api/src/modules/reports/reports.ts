@@ -181,7 +181,7 @@ export class ReportsService {
         });
         headers = ['Order', 'Customer', 'Status', 'Placed', 'Fulfilled', 'Cancelled', 'SKU', 'Product', 'Quantity', 'Unit price', 'Line total', 'Order total'];
         rows = orders.flatMap((o) =>
-          o.items.map((item) => [`SO-${o.number}`, o.customer.name, o.status, at(o.placedAt), at(o.fulfilledAt), at(o.cancelledAt), item.product.sku, item.product.name, item.quantity, num(item.unitPrice), num(item.lineTotal), num(o.total)]),
+          o.items.map((item) => [`SO-${o.number}`, o.customer?.name ?? 'Walk-in', o.status, at(o.placedAt), at(o.fulfilledAt), at(o.cancelledAt), item.product.sku, item.product.name, item.quantity, num(item.unitPrice), num(item.lineTotal), num(o.total)]),
         );
         break;
       }

@@ -228,3 +228,42 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Till receipt: only the receipt prints, on 80mm or 58mm paper. */
+.receipt-print {
+  display: none;
+}
+@media print {
+  body.printing-receipt #root,
+  body.printing-receipt [data-sonner-toaster] {
+    display: none !important;
+  }
+  body.printing-receipt .receipt-print {
+    display: block;
+    margin: 0;
+    padding: 0;
+    color: #000;
+    background: #fff;
+    font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  body.printing-receipt .receipt-print[data-width='80'] {
+    width: 72mm;
+  }
+  body.printing-receipt .receipt-print[data-width='58'] {
+    width: 50mm;
+    font-size: 11px;
+  }
+  @page {
+    margin: 3mm;
+  }
+}
+
+/* Monthly udhaar bill: a full-page document rather than a till roll. */
+@media print {
+  body.printing-receipt .receipt-print[data-width='doc'] {
+    width: auto;
+    font-size: 12px;
+  }
+}

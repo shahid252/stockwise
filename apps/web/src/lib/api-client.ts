@@ -50,6 +50,9 @@ export interface ErrorDetail {
   productId?: string;
   available?: number;
   requested?: number;
+  /** Set on price errors: what the cashier saw and what it is now. */
+  expectedPrice?: number;
+  currentPrice?: number;
 }
 
 export function errorDetails(error: unknown): ErrorDetail[] {
