@@ -89,25 +89,36 @@ enum NotificationType {
 // ── People and sessions ──────────────────────────────────────────────────────
 
 model User {
-  id           String     @id @default(uuid(7)) @db.Uuid
+  id             String     @id @default(uuid(7)) @db.Uuid
   /// Always stored in lower case.
-  email        String     @unique @db.VarChar(254)
-  name         String     @db.VarChar(120)
+  email          String     @unique @db.VarChar(254)
+  name           String     @db.VarChar(120)
+  /// Captured at sign-up; optional because seeded and admin-created users do not have them.
+  companyName    String?    @map("company_name") @db.VarChar(120)
+  phone          String?    @db.VarChar(30)
+  country        String?    @db.VarChar(80)
+  /// What the shop sells, picked at sign-up.
+  /// Where the person is in the "How to use Stockwise" guide: panel state and steps ticked by hand.
+  setupGuide     Json?      @map("setup_guide")
+  /// The admin who added this member, if an admin did (not set for self sign-ups).
+  createdById    String?    @map("created_by_id") @db.Uuid
+  shopCategories String[]   @default([]) @map("shop_categories")
   /// Argon2id hash. Never returned by the API.
-  passwordHash String     @map("password_hash")
-  role         UserRole   @default(STAFF)
-  status       UserStatus @default(ACTIVE)
-  lastLoginAt  DateTime?  @map("last_login_at") @db.Timestamptz(3)
-  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  passwordHash   String     @map("password_hash")
+  role           UserRole   @default(STAFF)
+  status         UserStatus @default(ACTIVE)
+  lastLoginAt    DateTime?  @map("last_login_at") @db.Timestamptz(3)
+  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   refreshTokens       RefreshToken[]
   passwordResets      PasswordResetToken[]
   notifications       Notification[]
   salesOrders         SalesOrder[]
+  ledgerEntries       CustomerLedgerEntry[]
   purchaseOrders      PurchaseOrder[]
-  adjustmentsCreated  StockAdjustment[] @relation("AdjustmentCreatedBy")
-  adjustmentsReviewed StockAdjustment[] @relation("AdjustmentReviewedBy")
+  adjustmentsCreated  StockAdjustment[]     @relation("AdjustmentCreatedBy")
+  adjustmentsReviewed StockAdjustment[]     @relation("AdjustmentReviewedBy")
   stockMovements      StockMovement[]
 
   @@index([status, role])
@@ -155,19 +166,21 @@ model RefreshToken {
 
 /// The single workspace settings row (id is always 1).
 model StoreSettings {
-  id                      Int      @id @default(1)
-  storeName               String   @default("Stockwise") @map("store_name") @db.VarChar(80)
-  contactEmail            String?  @map("contact_email") @db.VarChar(254)
-  phone                   String?  @db.VarChar(40)
-  address                 String?  @db.VarChar(300)
+  id                      Int       @id @default(1)
+  storeName               String    @default("Stockwise") @map("store_name") @db.VarChar(80)
+  contactEmail            String?   @map("contact_email") @db.VarChar(254)
+  phone                   String?   @db.VarChar(40)
+  address                 String?   @db.VarChar(300)
   /// ISO 4217 code.
-  currency                String   @default("USD") @db.Char(3)
+  currency                String    @default("USD") @db.Char(3)
   /// PNG, JPEG or WebP as a data URL (at most ~200 KB of image data).
-  logoDataUrl             String?  @map("logo_data_url")
-  lowStockAlertsEnabled   Boolean  @default(true) @map("low_stock_alerts_enabled")
+  logoDataUrl             String?   @map("logo_data_url")
+  lowStockAlertsEnabled   Boolean   @default(true) @map("low_stock_alerts_enabled")
   /// Reorder level for products that do not set their own.
-  defaultReorderThreshold Int      @default(10) @map("default_reorder_threshold")
-  updatedAt               DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  defaultReorderThreshold Int       @default(10) @map("default_reorder_threshold")
+  /// Set the first time an admin saves the workspace settings.
+  configuredAt            DateTime? @map("configured_at") @db.Timestamptz(3)
+  updatedAt               DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@map("store_settings")
 }
@@ -257,7 +270,8 @@ model Customer {
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  orders SalesOrder[]
+  orders        SalesOrder[]
+  ledgerEntries CustomerLedgerEntry[]
 
   @@index([name])
   @@index([orderCount])
@@ -265,28 +279,74 @@ model Customer {
   @@map("customers")
 }
 
-model SalesOrder {
-  id          String           @id @default(uuid(7)) @db.Uuid
-  /// Shown as SO-<number>. The sequence starts at 1001 (see the migration).
-  number      Int              @unique @default(autoincrement())
-  customerId  String           @map("customer_id") @db.Uuid
-  status      SalesOrderStatus @default(PENDING)
-  /// Total units across all lines.
-  itemCount   Int              @map("item_count")
-  total       Decimal          @db.Decimal(14, 2)
-  notes       String?          @db.VarChar(1000)
-  placedAt    DateTime         @default(now()) @map("placed_at") @db.Timestamptz(3)
-  processedAt DateTime?        @map("processed_at") @db.Timestamptz(3)
-  fulfilledAt DateTime?        @map("fulfilled_at") @db.Timestamptz(3)
-  cancelledAt DateTime?        @map("cancelled_at") @db.Timestamptz(3)
-  createdById String?          @map("created_by_id") @db.Uuid
-  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+/// What a customer-account line is. Amounts are signed: sales add to what is owed, payments subtract.
+enum LedgerEntryType {
+  UDHAAR_SALE
+  PAYMENT
+  CORRECTION
+}
 
-  customer  Customer         @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  createdBy User?            @relation(fields: [createdById], references: [id], onDelete: SetNull)
-  items     SalesOrderItem[]
-  movements StockMovement[]
+/// Append-only udhaar account. Lines are never edited or deleted; a mistake is fixed with a correction.
+model CustomerLedgerEntry {
+  id             String          @id @default(uuid(7)) @db.Uuid
+  customerId     String          @map("customer_id") @db.Uuid
+  type           LedgerEntryType
+  /// Positive = owed more, negative = owed less.
+  amount         Decimal         @db.Decimal(14, 2)
+  /// What the customer owed right after this line.
+  balanceAfter   Decimal         @map("balance_after") @db.Decimal(14, 2)
+  salesOrderId   String?         @unique @map("sales_order_id") @db.Uuid
+  /// Payment note, or the reason for a correction (required for corrections).
+  note           String?         @db.VarChar(300)
+  idempotencyKey String?         @unique @map("idempotency_key") @db.VarChar(80)
+  createdById    String?         @map("created_by_id") @db.Uuid
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  customer   Customer    @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  salesOrder SalesOrder? @relation(fields: [salesOrderId], references: [id], onDelete: Restrict)
+  createdBy  User?       @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([customerId, createdAt])
+  @@map("customer_ledger_entries")
+}
+
+/// How a counter sale was paid.
+enum PaymentType {
+  CASH
+  UDHAAR
+}
+
+model SalesOrder {
+  id             String           @id @default(uuid(7)) @db.Uuid
+  /// Shown as SO-<number>. The sequence starts at 1001 (see the migration).
+  number         Int              @unique @default(autoincrement())
+  /// Empty for a walk-in cash sale: only customers who buy on credit (udhaar) need a record.
+  customerId     String?          @map("customer_id") @db.Uuid
+  status         SalesOrderStatus @default(PENDING)
+  /// Total units across all lines.
+  itemCount      Int              @map("item_count")
+  /// What the customer pays: the line totals minus the bill discount.
+  total          Decimal          @db.Decimal(14, 2)
+  /// Discount on the whole bill (Rs), also spread over the lines in `sales_order_items.discount`.
+  discount       Decimal          @default(0) @db.Decimal(14, 2)
+  /// Set for counter sales; empty for orders created the long way.
+  paymentType    PaymentType?     @map("payment_type")
+  /// Sent by the sale screen so a double click or a retry cannot create the sale twice.
+  idempotencyKey String?          @unique @map("idempotency_key") @db.VarChar(80)
+  notes          String?          @db.VarChar(1000)
+  placedAt       DateTime         @default(now()) @map("placed_at") @db.Timestamptz(3)
+  processedAt    DateTime?        @map("processed_at") @db.Timestamptz(3)
+  fulfilledAt    DateTime?        @map("fulfilled_at") @db.Timestamptz(3)
+  cancelledAt    DateTime?        @map("cancelled_at") @db.Timestamptz(3)
+  createdById    String?          @map("created_by_id") @db.Uuid
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  customer    Customer?            @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  createdBy   User?                @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  items       SalesOrderItem[]
+  ledgerEntry CustomerLedgerEntry?
+  movements   StockMovement[]
 
   @@index([customerId, placedAt])
   @@index([status, placedAt])
@@ -301,6 +361,10 @@ model SalesOrderItem {
   quantity  Int
   unitPrice Decimal @map("unit_price") @db.Decimal(12, 2)
   lineTotal Decimal @map("line_total") @db.Decimal(14, 2)
+  /// This line's share of the bill discount. Revenue is `line_total - discount`.
+  discount  Decimal @default(0) @db.Decimal(14, 2)
+  /// Serial number, IMEI or a short note typed at the counter.
+  note      String? @db.VarChar(200)
 
   order   SalesOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product Product    @relation(fields: [productId], references: [id], onDelete: Restrict)

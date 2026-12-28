@@ -68,7 +68,7 @@ export default function OrdersPage() {
     {
       id: 'customer',
       header: 'Customer',
-      cell: (order) => <span className="block max-w-56 truncate">{order.customer.name}</span>,
+      cell: (order) => <span className="block max-w-56 truncate">{order.customer?.name ?? 'Walk-in'}</span>,
     },
     {
       id: 'date',
@@ -199,7 +199,7 @@ export default function OrdersPage() {
               </div>
               <div className="flex items-end justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="truncate text-sm text-foreground">{order.customer.name}</p>
+                  <p className="truncate text-sm text-foreground">{order.customer?.name ?? 'Walk-in'}</p>
                   <p className="truncate text-[0.8125rem] text-muted-foreground">
                     {formatRelativeDay(order.placedAt)} · {pluralize(order.itemCount, 'item')}
                   </p>

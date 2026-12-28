@@ -110,6 +110,21 @@ export default function CustomersPage() {
       cell: (customer) => money.format(customer.totalSpent),
     },
     {
+      id: 'udhaar',
+      header: 'Udhaar',
+      align: 'right',
+      cell: (customer) =>
+        customer.udhaarBalance === null ? (
+          <span className="text-muted-foreground">{EMPTY}</span>
+        ) : customer.udhaarBalance > 0 ? (
+          <span className="font-semibold text-danger tabular-nums">
+            {money.format(customer.udhaarBalance)}
+          </span>
+        ) : (
+          <span className="text-forest">Clear</span>
+        ),
+    },
+    {
       id: 'lastOrder',
       header: 'Last order',
       sortKey: 'lastOrderAt',
@@ -203,7 +218,13 @@ export default function CustomersPage() {
           onRetry={() => void customers.refetch()}
           sort={{ key: list.sort, order: list.order }}
           onSort={list.toggleSort}
-          onRowClick={(customer) => void navigate(`/customers/${customer.id}`)}
+          onRowClick={(customer) =>
+            void navigate(
+              customer.udhaarBalance === null
+                ? `/customers/${customer.id}`
+                : `/udhaar/${customer.id}`,
+            )
+          }
           rowLabel={(customer) => customer.name}
           empty={
             list.isFiltered ? (
@@ -249,6 +270,18 @@ export default function CustomersPage() {
                 </p>
                 <StatusBadge meta={CUSTOMER_TYPE[customer.type]} className="shrink-0" />
               </div>
+              {customer.udhaarBalance !== null && (
+                <p className="text-sm">
+                  <span className="text-muted-foreground">Udhaar: </span>
+                  {customer.udhaarBalance > 0 ? (
+                    <span className="font-semibold text-danger tabular-nums">
+                      {money.format(customer.udhaarBalance)}
+                    </span>
+                  ) : (
+                    <span className="text-forest">Clear</span>
+                  )}
+                </p>
+              )}
             </div>
           )}
         />

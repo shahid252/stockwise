@@ -176,6 +176,8 @@ export interface Customer {
   orderCount: number;
   totalSpent: number;
   lastOrderAt: string | null;
+  /** What the customer owes on udhaar now; null if they never took udhaar. */
+  udhaarBalance: number | null;
   type: CustomerType;
   createdAt: string;
   updatedAt: string;
@@ -195,7 +197,8 @@ export interface SalesOrderSummary {
   number: number;
   /** Display reference, e.g. `SO-1042`. */
   code: string;
-  customer: Ref;
+  /** Empty for a walk-in cash sale. */
+  customer: Ref | null;
   status: SalesOrderStatus;
   /** Total units across all lines. */
   itemCount: number;
@@ -211,10 +214,18 @@ export interface SalesOrderItem {
   quantity: number;
   unitPrice: number;
   lineTotal: number;
+  /** This line's share of the whole-bill discount. */
+  discount: number;
+  note: string | null;
 }
 
 export interface SalesOrder extends SalesOrderSummary {
   notes: string | null;
+  subtotal: number;
+  discount: number;
+  paymentType: 'CASH' | 'UDHAAR' | null;
+  /** For an udhaar sale: what the customer owed before and after it. */
+  udhaar: { previousBalance: number; newBalance: number } | null;
   items: SalesOrderItem[];
   createdBy: Ref | null;
 }
@@ -422,4 +433,52 @@ export interface SearchResults {
   purchaseOrders: { id: string; code: string; supplierName: string; status: PurchaseOrderStatus }[];
   suppliers: Ref[];
   customers: (Ref & { email: string | null })[];
+}
+
+// ── Udhaar (customer credit) ─────────────────────────────────────────────────
+
+export interface UdhaarCustomer {
+  id: string;
+  name: string;
+  phone: string | null;
+  /** What this customer owes now. */
+  balance: number;
+}
+
+export interface UdhaarList {
+  customers: UdhaarCustomer[];
+  totalOutstanding: number;
+}
+
+export type LedgerEntryType = 'UDHAAR_SALE' | 'PAYMENT' | 'CORRECTION';
+
+export interface StatementEntry {
+  id: string;
+  type: LedgerEntryType;
+  /** Signed: sales and upward corrections are positive, payments negative. */
+  amount: number;
+  balanceAfter: number;
+  note: string | null;
+  at: string;
+  order: { id: string; code: string } | null;
+  by: string | null;
+}
+
+export interface Statement {
+  customer: { id: string; name: string; phone: string | null };
+  month: string;
+  months: string[];
+  openingBalance: number;
+  salesTotal: number;
+  paymentsTotal: number;
+  correctionsTotal: number;
+  closingBalance: number;
+  currentBalance: number;
+  entries: StatementEntry[];
+}
+
+export interface LedgerResult {
+  id: string;
+  previousBalance: number;
+  newBalance: number;
 }

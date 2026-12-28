@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BanIcon, PackageCheckIcon, PackageIcon, PlayIcon, TriangleAlertIcon } from 'lucide-react';
+import { BanIcon, PackageCheckIcon, PackageIcon, PlayIcon, PrinterIcon, TriangleAlertIcon } from 'lucide-react';
 import { Link, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
@@ -13,6 +13,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/features/auth/auth-context';
 import { useOrder, useOrderAction, type OrderAction } from '@/features/orders/api';
+import { printReceipt, Receipt, useReceiptWidth } from '@/features/sales/receipt';
+import { WhatsAppShare } from '@/features/sales/whatsapp-share';
 import { useMoney } from '@/features/settings/api';
 import { ApiError, errorMessage } from '@/lib/api-client';
 import { EMPTY, formatDateTime, formatNumber, pluralize } from '@/lib/format';
@@ -35,6 +37,7 @@ export default function OrderDetailPage() {
   const query = useOrder(id);
   const action = useOrderAction(id ?? '');
   const [confirming, setConfirming] = useState<'fulfill' | 'cancel' | null>(null);
+  const [receiptWidth] = useReceiptWidth();
 
   if (query.isLoading) {
     return (
@@ -140,9 +143,18 @@ export default function OrderDetailPage() {
         back={{ to: '/orders', label: 'Orders' }}
         title={order.code}
         badge={<StatusBadge meta={ORDER_STATUS[order.status]} />}
-        description={`${order.customer.name} · Placed ${formatDateTime(order.placedAt)}`}
+        description={`${order.customer?.name ?? 'Walk-in'} · Placed ${formatDateTime(order.placedAt)}`}
         actions={
-          open && (
+          order.status === 'FULFILLED' ? (
+            <>
+              {order.paymentType === 'UDHAAR' && <WhatsAppShare order={order} />}
+              <Button variant="outline" onClick={printReceipt}>
+                <PrinterIcon />
+                Print receipt
+              </Button>
+            </>
+          ) : (
+            open && (
             <>
               {can('orders.cancel') && (
                 <Button
@@ -170,9 +182,11 @@ export default function OrderDetailPage() {
                 </Button>
               )}
             </>
+            )
           )
         }
       />
+      {order.status === 'FULFILLED' && <Receipt order={order} width={receiptWidth} />}
 
       {shortLines.length > 0 && (
         <div
@@ -248,6 +262,18 @@ export default function OrderDetailPage() {
                 </div>
               )}
             />
+            {order.discount > 0 && (
+              <div className="space-y-1 border-t px-(--card-spacing) py-3 text-sm text-muted-foreground">
+                <div className="flex justify-between gap-4">
+                  <span>Subtotal</span>
+                  <span className="tabular-nums">{money.format(order.subtotal)}</span>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <span>Discount</span>
+                  <span className="tabular-nums">-{money.format(order.discount)}</span>
+                </div>
+              </div>
+            )}
             <div className="flex items-center justify-between gap-4 border-t bg-muted/50 px-(--card-spacing) py-3.5">
               <span className="text-sm text-muted-foreground">Order total</span>
               <span className="numeral text-xl font-medium text-forest">
@@ -267,10 +293,12 @@ export default function OrderDetailPage() {
               items={[
                 {
                   label: 'Customer',
-                  value: (
+                  value: order.customer ? (
                     <Link to={`/customers/${order.customer.id}`} className={linkClass}>
                       {order.customer.name}
                     </Link>
+                  ) : (
+                    'Walk-in'
                   ),
                 },
                 { label: 'Placed', value: formatDateTime(order.placedAt) },

@@ -5,6 +5,7 @@ import { Brand } from '@/components/layout/brand';
 import { NAV_SECTIONS, type NavItem } from '@/components/layout/nav';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useWorkspaceSummary } from '@/features/analytics/api';
+import { useSetupGuide } from '@/features/setup-guide/setup-guide-provider';
 import { formatNumber, pluralize } from '@/lib/format';
 import type { WorkspaceSummary } from '@/types/api';
 
@@ -56,7 +57,9 @@ function SidebarLink({
             </span>
           ) : (
             // The amber marker from the prototype: a quiet signal of "you are here".
-            isActive && <span aria-hidden="true" className="ml-auto size-1.5 rounded-full bg-signal" />
+            isActive && (
+              <span aria-hidden="true" className="ml-auto size-1.5 rounded-full bg-signal" />
+            )
           )}
         </>
       )}
@@ -118,6 +121,7 @@ function RestockSignals({
 /** Sidebar body, shared by the fixed desktop sidebar and the tablet slide-over. */
 export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const summary = useWorkspaceSummary();
+  const guide = useSetupGuide();
 
   return (
     <div className="flex h-full flex-col bg-sidebar">
@@ -125,10 +129,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         <Brand />
       </div>
 
-      <nav
-        aria-label="Main"
-        className="flex-1 space-y-6 overflow-y-auto px-3 py-3 scrollbar-thin"
-      >
+      <nav aria-label="Main" className="flex-1 space-y-6 overflow-y-auto px-3 py-3 scrollbar-thin">
         {NAV_SECTIONS.map((section) => (
           <div key={section.label}>
             <p className="eyebrow px-3 pb-2 text-muted-foreground">{section.label}</p>
@@ -141,6 +142,25 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             </ul>
           </div>
         ))}
+
+        <div>
+          <p className="eyebrow px-3 pb-2 text-muted-foreground">Help</p>
+          <button
+            type="button"
+            onClick={() => {
+              guide.send('reopen');
+              onNavigate?.();
+            }}
+            className="flex h-9 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium text-sidebar-foreground outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-3 focus-visible:ring-ring/30"
+          >
+            <span className="truncate">Setup guide</span>
+            {guide.data ? (
+              <span className="ml-auto text-xs font-semibold text-muted-foreground tabular-nums">
+                {guide.data.doneCount}/{guide.data.total}
+              </span>
+            ) : null}
+          </button>
+        </div>
       </nav>
 
       <div className="shrink-0 p-3">

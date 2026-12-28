@@ -163,7 +163,8 @@ export const REPORT_BUILDERS: Record<string, Builder> = {
     for (const item of items) {
       const entry = byProduct.get(item.productId) ?? { sku: item.product.sku, name: item.product.name, category: item.product.category.name, units: 0, revenue: 0 };
       entry.units += item.quantity;
-      entry.revenue += num(item.lineTotal);
+      // Revenue is what the customer paid: the line total less this line's share of any bill discount.
+      entry.revenue += num(item.lineTotal) - num(item.discount);
       byProduct.set(item.productId, entry);
     }
     let units = 0;

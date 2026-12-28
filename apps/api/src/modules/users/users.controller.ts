@@ -24,8 +24,8 @@ export class UsersController {
   @Post()
   @ApiOperation({ summary: 'Add a team member with an initial password (admin)' })
   @ApiData(UserView, { status: 201 })
-  create(@Body() dto: CreateUserDto): Promise<UserView> {
-    return this.users.create(dto);
+  create(@Body() dto: CreateUserDto, @CurrentUser() actor: AuthUser): Promise<UserView> {
+    return this.users.create(dto, actor);
   }
 
   @Patch(':id')

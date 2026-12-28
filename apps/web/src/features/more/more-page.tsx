@@ -1,5 +1,6 @@
 import { ChevronRightIcon } from 'lucide-react';
 import { Link } from 'react-router';
+import { useSetupGuide } from '@/features/setup-guide/setup-guide-provider';
 import { NAV_SECTIONS, TAB_BAR_ITEMS, type NavItem } from '@/components/layout/nav';
 import { PageHeader } from '@/components/common/page-header';
 import { useWorkspaceSummary } from '@/features/analytics/api';
@@ -32,6 +33,7 @@ function describe(to: string, summary: WorkspaceSummary | undefined): string | n
 /** The phone hub for every module that does not fit in the bottom tab bar. */
 export default function MorePage() {
   const summary = useWorkspaceSummary().data;
+  const guide = useSetupGuide();
   const inTabBar = new Set(TAB_BAR_ITEMS.map((item) => item.to));
   const items: NavItem[] = NAV_SECTIONS.flatMap((section) => section.items).filter(
     (item) => !inTabBar.has(item.to),
@@ -64,6 +66,24 @@ export default function MorePage() {
           })}
         </ul>
       </nav>
+
+      <section aria-label="Help">
+        <button
+          type="button"
+          onClick={() => guide.send('reopen')}
+          className="flex w-full items-center justify-between rounded-xl border bg-card px-4 py-3.5 text-left shadow-card outline-none transition-colors hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/40"
+        >
+          <span>
+            <span className="block font-medium text-foreground">Setup guide</span>
+            <span className="block text-sm text-muted-foreground">How to use Stockwise, step by step.</span>
+          </span>
+          {guide.data ? (
+            <span className="text-sm font-semibold text-muted-foreground tabular-nums">
+              {guide.data.doneCount}/{guide.data.total}
+            </span>
+          ) : null}
+        </button>
+      </section>
     </div>
   );
 }

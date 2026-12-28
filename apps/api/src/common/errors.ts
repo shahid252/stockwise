@@ -10,6 +10,7 @@ export const ErrorCode = {
   CONFLICT: 'CONFLICT',
   INVALID_STATE: 'INVALID_STATE',
   INSUFFICIENT_STOCK: 'INSUFFICIENT_STOCK',
+  PRICE_CHANGED: 'PRICE_CHANGED',
   RATE_LIMITED: 'RATE_LIMITED',
   REQUEST_FAILED: 'REQUEST_FAILED',
   INTERNAL_ERROR: 'INTERNAL_ERROR',
@@ -24,6 +25,9 @@ export interface ErrorDetail {
   productId?: string;
   available?: number;
   requested?: number;
+  /** For PRICE_CHANGED: the price the screen showed, and the price now. */
+  expectedPrice?: number;
+  currentPrice?: number;
 }
 
 /**
@@ -68,6 +72,11 @@ export class AppError extends HttpException {
   /** The record is not in a state that allows the requested action. */
   static invalidState(message: string): AppError {
     return new AppError(HttpStatus.CONFLICT, ErrorCode.INVALID_STATE, message);
+  }
+
+  /** A price changed between the moment it was shown and the moment of the sale. */
+  static priceChanged(message: string, details: ErrorDetail[]): AppError {
+    return new AppError(HttpStatus.CONFLICT, ErrorCode.PRICE_CHANGED, message, details);
   }
 
   static insufficientStock(message: string, details: ErrorDetail[]): AppError {

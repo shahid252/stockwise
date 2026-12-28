@@ -27,10 +27,12 @@ export class OrderSummaryView {
   number: number;
   /** Display reference, e.g. SO-1042. */
   code: string;
-  customer: RefView;
+  /** Empty for a walk-in cash sale. */
+  customer: RefView | null;
   status: SalesOrderStatus;
   /** Total units across all lines. */
   itemCount: number;
+  /** What the customer pays: the lines minus the bill discount. */
   total: number;
   placedAt: Date;
   fulfilledAt: Date | null;
@@ -47,9 +49,20 @@ export class OrderItemView {
   quantity: number;
   unitPrice: number;
   lineTotal: number;
+  /** This line's share of the bill discount. */
+  discount: number;
+  /** Serial number, IMEI or a note typed at the counter. */
+  note: string | null;
 }
 
 export class OrderView extends OrderSummaryView {
+  /** The lines added up, before the bill discount. */
+  subtotal: number;
+  discount: number;
+  /** Set for counter sales. */
+  paymentType: 'CASH' | 'UDHAAR' | null;
+  /** For an udhaar sale: what the customer owed before and after it. */
+  udhaar: { previousBalance: number; newBalance: number } | null;
   notes: string | null;
   items: OrderItemView[];
   createdBy: RefView | null;

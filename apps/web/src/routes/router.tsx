@@ -114,6 +114,15 @@ export const router = createBrowserRouter([
           crumb: 'Product details',
         }),
       ]),
+      section('sales', 'Sales', [
+        page('new', () => import('@/features/sales/new-sale-page'), { crumb: 'New sale' }),
+      ]),
+      section('udhaar', 'Udhaar', [
+        page(undefined, () => import('@/features/udhaar/udhaar-page'), {}),
+        page(':id', () => import('@/features/udhaar/udhaar-customer-page'), {
+          crumb: 'Customer bill',
+        }),
+      ]),
       section('orders', 'Orders', [
         page(undefined, () => import('@/features/orders/orders-page'), { dateRange: true }),
         page('new', () => import('@/features/orders/order-form-page'), { crumb: 'New order' }),

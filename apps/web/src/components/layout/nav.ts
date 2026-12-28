@@ -5,9 +5,11 @@ import {
   EllipsisIcon,
   FactoryIcon,
   FileTextIcon,
+  HandCoinsIcon,
   LayoutGridIcon,
   PackageIcon,
   ReceiptTextIcon,
+  ShoppingCartIcon,
   SettingsIcon,
   TruckIcon,
   type LucideIcon,
@@ -39,6 +41,8 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     label: 'Workspace',
     items: [
+      { to: '/sales/new', label: 'New sale', icon: ShoppingCartIcon },
+      { to: '/udhaar', label: 'Udhaar', icon: HandCoinsIcon },
       overview,
       inventory,
       orders,

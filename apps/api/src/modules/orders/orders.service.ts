@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { numberFromSearch, orderCode, PRODUCT_REF_SELECT, REF_SELECT } from '../../common/codes';
 import { AppError, type ErrorDetail } from '../../common/errors';
-import { changePct, lineTotal, num } from '../../common/money';
+import { changePct, lineTotal, num, round2 } from '../../common/money';
 import { Page, pageArgs } from '../../common/pagination';
 import type { AuthUser } from '../../common/request-context';
 import { addDays, dayStart, monthStart, optionalRange, today } from '../../common/time';
@@ -22,6 +22,7 @@ const SUMMARY_INCLUDE = { customer: { select: REF_SELECT } } as const satisfies 
 const DETAIL_INCLUDE = {
   customer: { select: REF_SELECT },
   createdBy: { select: REF_SELECT },
+  ledgerEntry: { select: { amount: true, balanceAfter: true } },
   items: {
     include: { product: { select: { ...PRODUCT_REF_SELECT, quantityOnHand: true } } },
     orderBy: { id: 'asc' },
@@ -49,6 +50,15 @@ function toSummary(row: SummaryRow): OrderSummaryView {
 function toDetail(row: DetailRow): OrderView {
   return {
     ...toSummary(row),
+    subtotal: num(row.total) + num(row.discount),
+    discount: num(row.discount),
+    paymentType: row.paymentType,
+    udhaar: row.ledgerEntry
+      ? {
+          previousBalance: round2(num(row.ledgerEntry.balanceAfter) - num(row.ledgerEntry.amount)),
+          newBalance: num(row.ledgerEntry.balanceAfter),
+        }
+      : null,
     notes: row.notes,
     createdBy: row.createdBy,
     items: row.items.map((item) => ({
@@ -57,6 +67,8 @@ function toDetail(row: DetailRow): OrderView {
       quantity: item.quantity,
       unitPrice: num(item.unitPrice),
       lineTotal: num(item.lineTotal),
+      discount: num(item.discount),
+      note: item.note,
     })),
   };
 }
@@ -241,7 +253,7 @@ export class OrdersService {
           })),
         );
       }
-      if (action === 'cancel') await refreshCustomerTotals(tx, order.customerId);
+      if (action === 'cancel' && order.customerId) await refreshCustomerTotals(tx, order.customerId);
     });
     return this.get(id);
   }
