@@ -250,7 +250,7 @@ Working rules from the owner (follow these strictly):
 - **Keep changes small and in scope.** Do only what was asked; do not restyle or rewrite other things.
 - **No icons** on the public landing page. The in-app UI already uses the lucide icon set; new screens
   should match the existing design system (emerald `#3a7d5a`, deep green `#1b3a2d`, amber `#eba93f`,
-  tint `#f1f7f3`; Space Grotesk headings, Inter body) and reuse existing components.
+  tint `#f1f7f3`; Sora headings, Manrope body) and reuse existing components.
 - Never print passwords or secrets in chat, docs or pull requests.
 - Before calling work done: `pnpm typecheck`, `pnpm lint`, `pnpm test` and the web build must pass,
   and the feature must be tried in a real browser (including a phone-width screen).

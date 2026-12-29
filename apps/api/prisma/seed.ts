@@ -131,16 +131,23 @@ const CUSTOMERS = [
 
 // ── Settings and the first admin ─────────────────────────────────────────────
 
-async function seedSettings(): Promise<number> {
+/** The shop the seed fills: the first admin's shop if one exists, otherwise a new one. */
+async function seedWorkspace(): Promise<string> {
+  const admin = await prisma.user.findFirst({ where: { role: 'ADMIN', status: 'ACTIVE' }, orderBy: { createdAt: 'asc' } });
+  if (admin) return admin.workspaceId;
+  return (await prisma.workspace.create({ data: {} })).id;
+}
+
+async function seedSettings(workspaceId: string): Promise<number> {
   const settings = await prisma.storeSettings.upsert({
-    where: { id: 1 },
-    create: { id: 1, storeName: process.env.SEED_STORE_NAME?.trim() || 'Stockwise', currency: 'USD', defaultReorderThreshold: 10 },
+    where: { workspaceId },
+    create: { workspaceId, storeName: process.env.SEED_STORE_NAME?.trim() || 'Stockwise', currency: 'USD', defaultReorderThreshold: 10 },
     update: {},
   });
   return settings.defaultReorderThreshold;
 }
 
-async function seedAdmin(): Promise<string> {
+async function seedAdmin(workspaceId: string): Promise<string> {
   const existing = await prisma.user.findFirst({ where: { role: 'ADMIN', status: 'ACTIVE' }, orderBy: { createdAt: 'asc' } });
   if (existing) {
     console.log(`  admin: ${existing.email} already exists, left unchanged`);
@@ -154,6 +161,7 @@ async function seedAdmin(): Promise<string> {
   if (password.length < 12) throw new Error('SEED_ADMIN_PASSWORD must be at least 12 characters.');
   const admin = await prisma.user.create({
     data: {
+      workspaceId,
       email,
       name: process.env.SEED_ADMIN_NAME?.trim() || 'Workspace admin',
       role: 'ADMIN',
@@ -190,34 +198,39 @@ interface OpenPurchaseOrder {
   lines: { itemId: string; productId: string; quantity: number; unitCost: Prisma.Decimal }[];
 }
 
-async function seedDemo(adminId: string, defaultThreshold: number): Promise<void> {
-  if ((await prisma.product.count()) > 0) {
+async function seedDemo(workspaceId: string, adminId: string, defaultThreshold: number): Promise<void> {
+  if ((await prisma.product.count({ where: { workspaceId } })) > 0) {
     console.log('  demo data: products already exist, skipped');
     return;
   }
 
+  const counters = await prisma.workspace.findUniqueOrThrow({ where: { id: workspaceId } });
+  let nextOrderNumber = counters.nextSalesOrderNumber;
+  let nextPurchaseNumber = counters.nextPurchaseOrderNumber;
+  let nextAdjustmentNumber = counters.nextAdjustmentNumber;
+
   // Sample colleagues. They get an unusable random password; an admin can reset it to use them.
   const unusable = await hashPassword(randomBytes(32).toString('hex'));
   const manager = await prisma.user.create({
-    data: { email: 'jordan.ellis@example.com', name: 'Jordan Ellis', role: 'MANAGER', passwordHash: unusable, lastLoginAt: at(-1, 15) },
+    data: { workspaceId, email: 'jordan.ellis@example.com', name: 'Jordan Ellis', role: 'MANAGER', passwordHash: unusable, lastLoginAt: at(-1, 15) },
   });
   const staff = await prisma.user.create({
-    data: { email: 'sam.rivera@example.com', name: 'Sam Rivera', role: 'STAFF', passwordHash: unusable, lastLoginAt: at(0, 9) },
+    data: { workspaceId, email: 'sam.rivera@example.com', name: 'Sam Rivera', role: 'STAFF', passwordHash: unusable, lastLoginAt: at(0, 9) },
   });
   const actors = [adminId, manager.id, staff.id, staff.id];
 
   const categories = await Promise.all(
-    CATEGORIES.map((category) => prisma.category.create({ data: { ...category, createdAt: at(-HISTORY_DAYS - 2, 9) } })),
+    CATEGORIES.map((category) => prisma.category.create({ data: { workspaceId, ...category, createdAt: at(-HISTORY_DAYS - 2, 9) } })),
   );
   const suppliers = await Promise.all(
-    SUPPLIERS.map((supplier) => prisma.supplier.create({ data: { ...supplier, createdAt: at(-HISTORY_DAYS - 2, 10) } })),
+    SUPPLIERS.map((supplier) => prisma.supplier.create({ data: { workspaceId, ...supplier, createdAt: at(-HISTORY_DAYS - 2, 10) } })),
   );
   await prisma.supplier.create({
-    data: { name: 'Tidewater Ceramics', contactName: 'Ines Halvorsen', email: 'studio@tidewater.example.com', leadTimeDays: 14, status: 'INACTIVE', notes: 'Paused while their kiln is replaced.' },
+    data: { workspaceId, name: 'Tidewater Ceramics', contactName: 'Ines Halvorsen', email: 'studio@tidewater.example.com', leadTimeDays: 14, status: 'INACTIVE', notes: 'Paused while their kiln is replaced.' },
   });
   const customers = await Promise.all(
     CUSTOMERS.map(([name, email], index) =>
-      prisma.customer.create({ data: { name, email, createdAt: at(-HISTORY_DAYS + index * 3, 11) } }),
+      prisma.customer.create({ data: { workspaceId, name, email, createdAt: at(-HISTORY_DAYS + index * 3, 11) } }),
     ),
   );
 
@@ -225,6 +238,7 @@ async function seedDemo(adminId: string, defaultThreshold: number): Promise<void
   for (const [index, [sku, name, categoryIndex, supplierIndex, cost, price, reorder]] of PRODUCTS.entries()) {
     const created = await prisma.product.create({
       data: {
+        workspaceId,
         sku,
         name,
         categoryId: categories[categoryIndex]!.id,
@@ -283,6 +297,7 @@ async function seedDemo(adminId: string, defaultThreshold: number): Promise<void
     product.qty = after;
     await prisma.stockMovement.create({
       data: {
+        workspaceId,
         productId: product.id,
         type,
         quantity,
@@ -355,13 +370,15 @@ async function seedDemo(adminId: string, defaultThreshold: number): Promise<void
       const customer = pick(customers);
       const order = await prisma.salesOrder.create({
         data: {
+          workspaceId,
+          number: nextOrderNumber++,
           customerId: customer.id,
           itemCount: lines.reduce((sum, line) => sum + line.quantity, 0),
           total: round2(lines.reduce((sum, line) => sum + line.lineTotal, 0)),
           placedAt,
           createdAt: placedAt,
           createdById: actor,
-          items: { create: lines },
+          items: { create: lines.map((line) => ({ ...line, workspaceId })) },
         },
       });
 
@@ -391,6 +408,8 @@ async function seedDemo(adminId: string, defaultThreshold: number): Promise<void
         const createdAt = at(day, between(19, 20));
         const adjustment = await prisma.stockAdjustment.create({
           data: {
+            workspaceId,
+            number: nextAdjustmentNumber++,
             productId: product.id,
             reason: kind,
             quantity,
@@ -429,6 +448,8 @@ async function seedDemo(adminId: string, defaultThreshold: number): Promise<void
       const status = arrives <= 0 ? 'CONFIRMED' : shippedDay <= 0 ? 'IN_TRANSIT' : 'CONFIRMED';
       const order = await prisma.purchaseOrder.create({
         data: {
+          workspaceId,
+          number: nextPurchaseNumber++,
           supplierId: supplier.id,
           status,
           itemCount: lines.reduce((sum, line) => sum + line.quantity, 0),
@@ -438,7 +459,7 @@ async function seedDemo(adminId: string, defaultThreshold: number): Promise<void
           confirmedAt: new Date(createdAt.getTime() + 2 * 3_600_000),
           shippedAt: shippedDay <= 0 ? at(shippedDay, 16) : null,
           createdById: manager.id,
-          items: { create: lines },
+          items: { create: lines.map((line) => ({ ...line, workspaceId })) },
         },
         include: { items: true },
       });
@@ -456,6 +477,8 @@ async function seedDemo(adminId: string, defaultThreshold: number): Promise<void
   const candles = products.find((product) => product.sku === 'HOM-CND-CED')!;
   await prisma.purchaseOrder.create({
     data: {
+      workspaceId,
+      number: nextPurchaseNumber++,
       supplierId: suppliers[2]!.id,
       itemCount: 72,
       total: round2(48 * 5.1 + 24 * 6.8),
@@ -465,8 +488,8 @@ async function seedDemo(adminId: string, defaultThreshold: number): Promise<void
       createdAt: at(0, 9),
       items: {
         create: [
-          { productId: mugs.id, quantity: 48, unitCost: 5.1, lineTotal: round2(48 * 5.1) },
-          { productId: candles.id, quantity: 24, unitCost: 6.8, lineTotal: round2(24 * 6.8) },
+          { workspaceId, productId: mugs.id, quantity: 48, unitCost: 5.1, lineTotal: round2(48 * 5.1) },
+          { workspaceId, productId: candles.id, quantity: 24, unitCost: 6.8, lineTotal: round2(24 * 6.8) },
         ],
       },
     },
@@ -478,7 +501,7 @@ async function seedDemo(adminId: string, defaultThreshold: number): Promise<void
   ];
   for (const [index, entry] of pendingAdjustments.entries()) {
     const adjustment = await prisma.stockAdjustment.create({
-      data: { productId: entry.product.id, reason: entry.reason, quantity: entry.quantity, note: entry.note, status: 'PENDING', createdById: staff.id, createdAt: at(-index, 10) },
+      data: { workspaceId, number: nextAdjustmentNumber++, productId: entry.product.id, reason: entry.reason, quantity: entry.quantity, note: entry.note, status: 'PENDING', createdById: staff.id, createdAt: at(-index, 10) },
     });
     for (const userId of [adminId, manager.id]) {
       await prisma.notification.create({
@@ -496,6 +519,8 @@ async function seedDemo(adminId: string, defaultThreshold: number): Promise<void
   const rejectedAt = at(-9, 14);
   await prisma.stockAdjustment.create({
     data: {
+      workspaceId,
+      number: nextAdjustmentNumber++,
       productId: products.find((product) => product.sku === 'ACC-BLT-LTH')!.id,
       reason: 'THEFT_OR_LOSS',
       quantity: -3,
@@ -544,6 +569,14 @@ async function seedDemo(adminId: string, defaultThreshold: number): Promise<void
     }
   }
 
+  await prisma.workspace.update({
+    where: { id: workspaceId },
+    data: {
+      nextSalesOrderNumber: nextOrderNumber,
+      nextPurchaseOrderNumber: nextPurchaseNumber,
+      nextAdjustmentNumber,
+    },
+  });
   const counts = await Promise.all([
     prisma.salesOrder.count(),
     prisma.purchaseOrder.count(),
@@ -554,9 +587,10 @@ async function seedDemo(adminId: string, defaultThreshold: number): Promise<void
 
 async function main(): Promise<void> {
   console.log('Seeding Stockwise…');
-  const threshold = await seedSettings();
-  const adminId = await seedAdmin();
-  if (process.env.SEED_DEMO_DATA === 'true') await seedDemo(adminId, threshold);
+  const workspaceId = await seedWorkspace();
+  const threshold = await seedSettings(workspaceId);
+  const adminId = await seedAdmin(workspaceId);
+  if (process.env.SEED_DEMO_DATA === 'true') await seedDemo(workspaceId, adminId, threshold);
   console.log('Done.');
 }
 

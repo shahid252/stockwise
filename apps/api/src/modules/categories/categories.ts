@@ -8,6 +8,7 @@ import { ListQueryDto, Page, pageArgs } from '../../common/pagination';
 import { ApiData, ApiPage } from '../../common/swagger';
 import { PrismaService } from '../../database/prisma.service';
 import type { Prisma } from '../../generated/prisma/client';
+import { workspaceContext } from '../../common/workspace-context';
 
 const trim = ({ value }: { value: unknown }): unknown => (typeof value === 'string' ? value.trim() : value);
 const blankToNull = ({ value }: { value: unknown }): unknown =>
@@ -89,7 +90,7 @@ export class CategoriesService {
   async create(dto: CreateCategoryDto): Promise<CategoryView> {
     await this.assertNameFree(dto.name);
     return toView(
-      await this.prisma.client.category.create({ data: { name: dto.name, description: dto.description ?? null }, include: INCLUDE }),
+      await this.prisma.client.category.create({ data: { workspaceId: workspaceContext.require(), name: dto.name, description: dto.description ?? null }, include: INCLUDE }),
     );
   }
 

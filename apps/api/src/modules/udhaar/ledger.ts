@@ -1,5 +1,6 @@
 import { Prisma, type LedgerEntryType } from '../../generated/prisma/client';
 import type { Tx } from '../../database/prisma.service';
+import { workspaceContext } from '../../common/workspace-context';
 
 export const toCents = (value: Prisma.Decimal | number | null | undefined): number =>
   Math.round(Number(value ?? 0) * 100);
@@ -12,7 +13,9 @@ export const fromCents = (cents: number): Prisma.Decimal => new Prisma.Decimal(c
  */
 export async function lockCustomer(tx: Tx, customerId: string): Promise<boolean> {
   const rows = await tx.$queryRaw<{ id: string }[]>`
-    SELECT id FROM customers WHERE id = ${customerId}::uuid FOR UPDATE`;
+    SELECT id FROM customers
+    WHERE id = ${customerId}::uuid AND workspace_id = ${workspaceContext.require()}::uuid
+    FOR UPDATE`;
   return rows.length > 0;
 }
 
@@ -45,6 +48,7 @@ export async function appendEntry(
   const after = before + entry.amountCents;
   const row = await tx.customerLedgerEntry.create({
     data: {
+      workspaceId: workspaceContext.require(),
       customerId: entry.customerId,
       type: entry.type,
       amount: fromCents(entry.amountCents),

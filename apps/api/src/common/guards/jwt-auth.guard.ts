@@ -47,13 +47,20 @@ export class JwtAuthGuard implements CanActivate {
       throw AppError.unauthenticated('Your session has expired. Sign in again.');
     }
 
-    const user = await this.prisma.client.user.findUnique({
+    // Looked up across shops on purpose: this is how we learn which shop the request belongs to.
+    const user = await this.prisma.unscoped.user.findUnique({
       where: { id: payload.sub },
-      select: { id: true, email: true, name: true, role: true, status: true },
+      select: { id: true, email: true, name: true, role: true, status: true, workspaceId: true },
     });
     if (!user || user.status !== 'ACTIVE') throw AppError.unauthenticated();
 
-    request.user = { id: user.id, email: user.email, name: user.name, role: user.role };
+    request.user = {
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      role: user.role,
+      workspaceId: user.workspaceId,
+    };
     return true;
   }
 }

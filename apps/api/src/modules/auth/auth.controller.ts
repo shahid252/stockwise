@@ -64,7 +64,10 @@ export class AuthController {
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post('signup')
   @HttpCode(201)
-  @ApiOperation({ summary: 'Create a Staff account and sign in (only when ALLOW_SIGNUP is on)' })
+  @ApiOperation({
+    summary:
+      'Open a new shop (its own workspace, as admin) and sign in (only when ALLOW_SIGNUP is on)',
+  })
   @ApiData(SessionView)
   async signup(
     @Body() dto: SignupDto,

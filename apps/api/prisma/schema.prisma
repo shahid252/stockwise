@@ -90,6 +90,7 @@ enum NotificationType {
 
 model User {
   id             String     @id @default(uuid(7)) @db.Uuid
+  workspaceId    String     @map("workspace_id") @db.Uuid
   /// Always stored in lower case.
   email          String     @unique @db.VarChar(254)
   name           String     @db.VarChar(120)
@@ -121,7 +122,10 @@ model User {
   adjustmentsReviewed StockAdjustment[]     @relation("AdjustmentReviewedBy")
   stockMovements      StockMovement[]
 
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
   @@index([status, role])
+  @@index([workspaceId])
   @@map("users")
 }
 
@@ -164,9 +168,36 @@ model RefreshToken {
   @@map("refresh_tokens")
 }
 
-/// The single workspace settings row (id is always 1).
+/// One shop. Everything a shop owns carries its `workspace_id`; nobody can read or change another shop's rows.
+model Workspace {
+  id                      String   @id @default(uuid(7)) @db.Uuid
+  createdAt               DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Next display numbers for this shop (SO-1001, PO-1001, ADJ-1001 start at 1001 in every shop).
+  nextSalesOrderNumber    Int      @default(1001) @map("next_sales_order_number")
+  nextPurchaseOrderNumber Int      @default(1001) @map("next_purchase_order_number")
+  nextAdjustmentNumber    Int      @default(1001) @map("next_adjustment_number")
+
+  settings           StoreSettings?
+  users              User[]
+  categories         Category[]
+  suppliers          Supplier[]
+  products           Product[]
+  customers          Customer[]
+  ledgerEntries      CustomerLedgerEntry[]
+  salesOrders        SalesOrder[]
+  salesOrderItems    SalesOrderItem[]
+  purchaseOrders     PurchaseOrder[]
+  purchaseOrderItems PurchaseOrderItem[]
+  stockAdjustments   StockAdjustment[]
+  stockMovements     StockMovement[]
+
+  @@map("workspaces")
+}
+
+/// A shop's settings: one row per workspace.
 model StoreSettings {
-  id                      Int       @id @default(1)
+  id                      Int       @id @default(autoincrement())
+  workspaceId             String    @unique @map("workspace_id") @db.Uuid
   storeName               String    @default("Stockwise") @map("store_name") @db.VarChar(80)
   contactEmail            String?   @map("contact_email") @db.VarChar(254)
   phone                   String?   @db.VarChar(40)
@@ -182,6 +213,8 @@ model StoreSettings {
   configuredAt            DateTime? @map("configured_at") @db.Timestamptz(3)
   updatedAt               DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
   @@map("store_settings")
 }
 
@@ -189,19 +222,25 @@ model StoreSettings {
 
 model Category {
   id          String   @id @default(uuid(7)) @db.Uuid
-  name        String   @unique @db.VarChar(60)
+  workspaceId String   @map("workspace_id") @db.Uuid
+  name        String   @db.VarChar(60)
   description String?  @db.VarChar(300)
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   products Product[]
 
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  @@unique([workspaceId, name])
+  @@index([workspaceId])
   @@map("categories")
 }
 
 model Supplier {
   id           String         @id @default(uuid(7)) @db.Uuid
-  name         String         @unique @db.VarChar(120)
+  workspaceId  String         @map("workspace_id") @db.Uuid
+  name         String         @db.VarChar(120)
   contactName  String?        @map("contact_name") @db.VarChar(120)
   email        String?        @db.VarChar(254)
   phone        String?        @db.VarChar(40)
@@ -215,14 +254,19 @@ model Supplier {
   products       Product[]
   purchaseOrders PurchaseOrder[]
 
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  @@unique([workspaceId, name])
   @@index([status])
+  @@index([workspaceId])
   @@map("suppliers")
 }
 
 model Product {
   id             String        @id @default(uuid(7)) @db.Uuid
+  workspaceId    String        @map("workspace_id") @db.Uuid
   /// Always stored in upper case.
-  sku            String        @unique @db.VarChar(40)
+  sku            String        @db.VarChar(40)
   name           String        @db.VarChar(120)
   description    String?       @db.VarChar(1000)
   categoryId     String        @map("category_id") @db.Uuid
@@ -245,11 +289,15 @@ model Product {
   adjustments        StockAdjustment[]
   movements          StockMovement[]
 
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  @@unique([workspaceId, sku])
   @@index([name])
   @@index([categoryId])
   @@index([supplierId])
   @@index([status, quantityOnHand])
   @@index([createdAt])
+  @@index([workspaceId])
   @@map("products")
 }
 
@@ -257,9 +305,10 @@ model Product {
 
 model Customer {
   id          String    @id @default(uuid(7)) @db.Uuid
+  workspaceId String    @map("workspace_id") @db.Uuid
   name        String    @db.VarChar(120)
   /// Lower case; unique when present.
-  email       String?   @unique @db.VarChar(254)
+  email       String?   @db.VarChar(254)
   phone       String?   @db.VarChar(40)
   address     String?   @db.VarChar(300)
   notes       String?   @db.VarChar(1000)
@@ -273,9 +322,13 @@ model Customer {
   orders        SalesOrder[]
   ledgerEntries CustomerLedgerEntry[]
 
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  @@unique([workspaceId, email])
   @@index([name])
   @@index([orderCount])
   @@index([createdAt])
+  @@index([workspaceId])
   @@map("customers")
 }
 
@@ -289,6 +342,7 @@ enum LedgerEntryType {
 /// Append-only udhaar account. Lines are never edited or deleted; a mistake is fixed with a correction.
 model CustomerLedgerEntry {
   id             String          @id @default(uuid(7)) @db.Uuid
+  workspaceId    String          @map("workspace_id") @db.Uuid
   customerId     String          @map("customer_id") @db.Uuid
   type           LedgerEntryType
   /// Positive = owed more, negative = owed less.
@@ -306,7 +360,10 @@ model CustomerLedgerEntry {
   salesOrder SalesOrder? @relation(fields: [salesOrderId], references: [id], onDelete: Restrict)
   createdBy  User?       @relation(fields: [createdById], references: [id], onDelete: SetNull)
 
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
   @@index([customerId, createdAt])
+  @@index([workspaceId])
   @@map("customer_ledger_entries")
 }
 
@@ -318,8 +375,9 @@ enum PaymentType {
 
 model SalesOrder {
   id             String           @id @default(uuid(7)) @db.Uuid
-  /// Shown as SO-<number>. The sequence starts at 1001 (see the migration).
-  number         Int              @unique @default(autoincrement())
+  workspaceId    String           @map("workspace_id") @db.Uuid
+  /// Shown as SO-<number>. Numbered per shop, starting at 1001.
+  number         Int
   /// Empty for a walk-in cash sale: only customers who buy on credit (udhaar) need a record.
   customerId     String?          @map("customer_id") @db.Uuid
   status         SalesOrderStatus @default(PENDING)
@@ -348,29 +406,38 @@ model SalesOrder {
   ledgerEntry CustomerLedgerEntry?
   movements   StockMovement[]
 
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  @@unique([workspaceId, number])
+  @@index([workspaceId, placedAt])
   @@index([customerId, placedAt])
   @@index([status, placedAt])
   @@index([placedAt])
+  @@index([workspaceId])
   @@map("sales_orders")
 }
 
 model SalesOrderItem {
-  id        String  @id @default(uuid(7)) @db.Uuid
-  orderId   String  @map("order_id") @db.Uuid
-  productId String  @map("product_id") @db.Uuid
-  quantity  Int
-  unitPrice Decimal @map("unit_price") @db.Decimal(12, 2)
-  lineTotal Decimal @map("line_total") @db.Decimal(14, 2)
+  id          String  @id @default(uuid(7)) @db.Uuid
+  workspaceId String  @map("workspace_id") @db.Uuid
+  orderId     String  @map("order_id") @db.Uuid
+  productId   String  @map("product_id") @db.Uuid
+  quantity    Int
+  unitPrice   Decimal @map("unit_price") @db.Decimal(12, 2)
+  lineTotal   Decimal @map("line_total") @db.Decimal(14, 2)
   /// This line's share of the bill discount. Revenue is `line_total - discount`.
-  discount  Decimal @default(0) @db.Decimal(14, 2)
+  discount    Decimal @default(0) @db.Decimal(14, 2)
   /// Serial number, IMEI or a short note typed at the counter.
-  note      String? @db.VarChar(200)
+  note        String? @db.VarChar(200)
 
   order   SalesOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product Product    @relation(fields: [productId], references: [id], onDelete: Restrict)
 
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
   @@unique([orderId, productId])
   @@index([productId])
+  @@index([workspaceId])
   @@map("sales_order_items")
 }
 
@@ -378,8 +445,9 @@ model SalesOrderItem {
 
 model PurchaseOrder {
   id          String              @id @default(uuid(7)) @db.Uuid
-  /// Shown as PO-<number>. The sequence starts at 1001 (see the migration).
-  number      Int                 @unique @default(autoincrement())
+  workspaceId String              @map("workspace_id") @db.Uuid
+  /// Shown as PO-<number>. Numbered per shop, starting at 1001.
+  number      Int
   supplierId  String              @map("supplier_id") @db.Uuid
   status      PurchaseOrderStatus @default(DRAFT)
   /// Total units ordered across all lines.
@@ -401,14 +469,19 @@ model PurchaseOrder {
   items     PurchaseOrderItem[]
   movements StockMovement[]
 
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  @@unique([workspaceId, number])
   @@index([supplierId, createdAt])
   @@index([status, expectedAt])
   @@index([createdAt])
+  @@index([workspaceId])
   @@map("purchase_orders")
 }
 
 model PurchaseOrderItem {
   id               String  @id @default(uuid(7)) @db.Uuid
+  workspaceId      String  @map("workspace_id") @db.Uuid
   purchaseOrderId  String  @map("purchase_order_id") @db.Uuid
   productId        String  @map("product_id") @db.Uuid
   quantity         Int
@@ -420,8 +493,11 @@ model PurchaseOrderItem {
   purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
   product       Product       @relation(fields: [productId], references: [id], onDelete: Restrict)
 
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
   @@unique([purchaseOrderId, productId])
   @@index([productId])
+  @@index([workspaceId])
   @@map("purchase_order_items")
 }
 
@@ -429,8 +505,9 @@ model PurchaseOrderItem {
 
 model StockAdjustment {
   id           String           @id @default(uuid(7)) @db.Uuid
-  /// Shown as ADJ-<number>. The sequence starts at 1001 (see the migration).
-  number       Int              @unique @default(autoincrement())
+  workspaceId  String           @map("workspace_id") @db.Uuid
+  /// Shown as ADJ-<number>. Numbered per shop, starting at 1001.
+  number       Int
   productId    String           @map("product_id") @db.Uuid
   reason       AdjustmentReason
   /// Signed and never zero: positive adds stock, negative removes it.
@@ -448,15 +525,20 @@ model StockAdjustment {
   reviewedBy User?          @relation("AdjustmentReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
   movement   StockMovement?
 
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  @@unique([workspaceId, number])
   @@index([productId, createdAt])
   @@index([status, createdAt])
   @@index([createdAt])
+  @@index([workspaceId])
   @@map("stock_adjustments")
 }
 
 /// Append-only ledger: one row for every change to a product's stock.
 model StockMovement {
   id              String            @id @default(uuid(7)) @db.Uuid
+  workspaceId     String            @map("workspace_id") @db.Uuid
   productId       String            @map("product_id") @db.Uuid
   type            StockMovementType
   /// Signed quantity.
@@ -482,11 +564,14 @@ model StockMovement {
   adjustment    StockAdjustment? @relation(fields: [adjustmentId], references: [id], onDelete: Restrict)
   createdBy     User?            @relation(fields: [createdById], references: [id], onDelete: SetNull)
 
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
   @@index([productId, createdAt])
   @@index([createdAt])
   @@index([type, createdAt])
   @@index([salesOrderId])
   @@index([purchaseOrderId])
+  @@index([workspaceId])
   @@map("stock_movements")
 }
 

@@ -12,6 +12,7 @@ import { PrismaService } from '../../database/prisma.service';
 import type { Prisma, Supplier, SupplierStatus } from '../../generated/prisma/client';
 import { SettingsService } from '../settings/settings.service';
 import { AWAITING_DELIVERY_STATUSES, OPEN_PO_STATUSES, stockWhere } from '../inventory/stock-rules';
+import { workspaceContext } from '../../common/workspace-context';
 
 export class SupplierView {
   id: string;
@@ -221,6 +222,7 @@ export class SuppliersService {
     await this.assertNameFree(dto.name);
     const supplier = await this.prisma.client.supplier.create({
       data: {
+        workspaceId: workspaceContext.require(),
         name: dto.name,
         contactName: dto.contactName ?? null,
         email: dto.email ?? null,

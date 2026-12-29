@@ -160,7 +160,7 @@ function Panel() {
     >
       <header className="border-b p-4 pb-3">
         <div className="flex items-start justify-between gap-3">
-          <h2 className="font-heading text-lg leading-tight font-medium text-forest">
+          <h2 className="font-heading text-lg leading-tight font-bold text-forest">
             How to use Stockwise
           </h2>
           <div className="flex shrink-0 gap-1">

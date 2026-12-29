@@ -18,7 +18,7 @@ export class SetupGuideService {
     const db = this.prisma.client;
     const [settings, categories, suppliers, products, customers, teamMembersAdded] =
       await Promise.all([
-        db.storeSettings.findUnique({ where: { id: 1 }, select: { configuredAt: true } }),
+        db.storeSettings.findFirst({ select: { configuredAt: true } }),
         db.category.count(),
         db.supplier.count(),
         db.product.count(),

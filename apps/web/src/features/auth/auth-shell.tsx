@@ -45,7 +45,7 @@ export function AuthShell({
 
         <div className="max-w-md">
           <p className="eyebrow text-signal">Inventory, in focus</p>
-          <h2 className="mt-4 text-4xl leading-[1.15] font-medium text-balance text-white">
+          <h2 className="mt-4 text-4xl leading-[1.15] font-bold text-balance text-white">
             Know what you have, what is moving, and what needs attention.
           </h2>
           <ul className="mt-10 space-y-5">
@@ -94,7 +94,7 @@ export function AuthShell({
             </div>
 
             {header && <div className="mb-6">{header}</div>}
-            <h1 className="text-[1.75rem] leading-9 font-medium">{title}</h1>
+            <h1 className="text-[1.75rem] leading-9 font-bold">{title}</h1>
             {description && (
               <p className="mt-1.5 text-[0.9375rem] text-muted-foreground">{description}</p>
             )}

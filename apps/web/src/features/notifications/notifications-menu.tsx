@@ -120,7 +120,7 @@ export function NotificationsMenu() {
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[min(24rem,calc(100vw-1.5rem))] gap-0 p-0">
         <div className="flex items-center justify-between gap-3 border-b px-4 py-3">
-          <h2 className="text-base font-medium">Notifications</h2>
+          <h2 className="text-base font-bold">Notifications</h2>
           {count > 0 && (
             <Button
               variant="ghost"

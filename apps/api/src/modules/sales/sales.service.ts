@@ -11,6 +11,8 @@ import { OrdersService } from '../orders/orders.service';
 import { committedQuantities } from '../products/products.service';
 import { appendEntry, lockCustomer, toCents } from '../udhaar/ledger';
 import type { CreateSaleDto, SaleProductQueryDto, SaleProductView } from './sales.dto';
+import { workspaceContext } from '../../common/workspace-context';
+import { nextNumber } from '../../common/numbers';
 
 const cents = (value: Prisma.Decimal | number): number => Math.round(Number(value) * 100);
 
@@ -169,9 +171,12 @@ export class SalesService {
           discountCents,
         );
 
+        const workspaceId = workspaceContext.require();
         const now = new Date();
         const order = await tx.salesOrder.create({
           data: {
+            workspaceId,
+            number: await nextNumber(tx, 'salesOrder'),
             customerId: dto.customerId ?? null,
             status: 'FULFILLED',
             paymentType: dto.paymentType,
@@ -185,6 +190,7 @@ export class SalesService {
             createdById: user.id,
             items: {
               create: lines.map((line, index) => ({
+                workspaceId,
                 productId: line.item.productId,
                 quantity: line.item.quantity,
                 unitPrice: line.price,

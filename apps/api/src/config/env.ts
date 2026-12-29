@@ -98,10 +98,10 @@ export class Env {
   @Max(1440)
   RESET_TOKEN_TTL_MINUTES: number = 60;
 
-  /** Let anyone create a Staff account from the sign-in page. Off by default: it opens the workspace to whoever finds it. */
+  /** Let anyone open their own shop (a separate workspace, with them as its admin) from the sign-in page. On by default; set `false` to close sign-up. */
   @Transform(toBoolean)
   @IsBoolean()
-  ALLOW_SIGNUP: boolean = false;
+  ALLOW_SIGNUP: boolean = true;
 
   @Transform(toBoolean)
   @IsBoolean()

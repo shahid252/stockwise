@@ -1,0 +1,14 @@
+{
+  "name": "stockwise-qa-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "QA agent for StockWise. Separate from the app; drives the real UI in Google Chrome.",
+  "scripts": {
+    "qa": "node cli.mjs",
+    "doctor": "node cli.mjs doctor"
+  },
+  "dependencies": {
+    "playwright-core": "^1.55.0"
+  }
+}

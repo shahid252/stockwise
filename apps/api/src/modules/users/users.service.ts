@@ -13,6 +13,7 @@ import {
   type UserListQueryDto,
   type UserView,
 } from './user.dto';
+import { workspaceContext } from '../../common/workspace-context';
 
 @Injectable()
 export class UsersService {
@@ -55,6 +56,7 @@ export class UsersService {
     await this.assertEmailFree(dto.email);
     const user = await this.prisma.client.user.create({
       data: {
+        workspaceId: workspaceContext.require(),
         name: dto.name,
         email: dto.email,
         role: dto.role,
@@ -117,7 +119,7 @@ export class UsersService {
   }
 
   private async assertEmailFree(email: string): Promise<void> {
-    const existing = await this.prisma.client.user.findUnique({ where: { email }, select: { id: true } });
+    const existing = await this.prisma.unscoped.user.findUnique({ where: { email }, select: { id: true } });
     if (existing) {
       const message = 'A team member with this email already exists.';
       throw AppError.conflict(message, [{ field: 'email', message }]);

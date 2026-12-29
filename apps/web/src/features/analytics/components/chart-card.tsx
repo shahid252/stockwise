@@ -70,7 +70,7 @@ export function ChartCard({
     <section className={cn('flex min-w-0 flex-col rounded-xl p-5 sm:p-6', SURFACE[surface], className)}>
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
-          <h2 className={cn('text-lg leading-snug font-medium', onForest && 'text-white')}>
+          <h2 className={cn('text-lg leading-snug font-bold', onForest && 'text-white')}>
             {title}
           </h2>
           {description && (

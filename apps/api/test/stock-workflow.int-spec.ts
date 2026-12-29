@@ -158,7 +158,7 @@ describe('Stock workflow: purchase → receive → sell → fulfil → adjust �
 
     // The database refuses it too, whatever the code does.
     await expect(
-      ctx.prisma.client.product.update({ where: { id: shirt.id }, data: { quantityOnHand: -1 } }),
+      ctx.prisma.unscoped.product.update({ where: { id: shirt.id }, data: { quantityOnHand: -1 } }),
     ).rejects.toThrow();
   });
 

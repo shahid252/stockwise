@@ -57,7 +57,7 @@ Shell: left sidebar (desktop), bottom tab bar with *Overview · Inventory · Ord
 - **Palette.** Emerald `#0F7A56` (primary, active navigation, lead stat card), deep forest
   `#0B3B2E` (headings, trend-chart card), amber `#F5A524` (accent: chart line, active marker,
   avatar), sage `#F1F5F2` (sidebar, quiet stat cards, table header), hairline borders `#DBE5DF`.
-- **Type.** Space Grotesk for headings and numerals; Inter for body and UI text. Uppercase,
+- **Type.** Sora for headings and numerals; Manrope for body and UI text (the same pairing as raviya.app). Uppercase,
   letter-spaced micro-labels for stat captions and table headers.
 - **Status language.** Soft-tinted pills: green *In stock / Fulfilled / Confirmed / Active*, amber
   *Low stock / Pending*, rose *Out of stock*, blue *Processing / In transit / New*, grey *Draft*.
@@ -397,8 +397,8 @@ Base path `/api/v1`. Interactive documentation at `/api/docs`.
 | Radius | 12 px cards · 8 px controls · full pills | |
 | Shadow | One soft level for cards, one for overlays | |
 
-Typography: **Space Grotesk** (display — page titles 30/36, card titles 18, stat numerals 28 with
-tabular figures) and **Inter** (text — 14 px base, 12 px micro-labels in uppercase with 0.08em
+Typography: **Sora** (display — page titles 30/36, card titles 18, stat numerals 28 with
+tabular figures) and **Manrope** (text — 14 px base, 12 px micro-labels in uppercase with 0.08em
 tracking). Both self-hosted; no third-party font requests.
 
 ### 8.2 Component library

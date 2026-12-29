@@ -43,7 +43,7 @@ export function PageHeader({ title, description, actions, back, badge, className
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
         <div className="min-w-0 flex-1 basis-80">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <h1 className="text-[1.75rem] leading-9 font-medium text-balance sm:text-[2rem] sm:leading-10">
+            <h1 className="text-[1.75rem] leading-9 font-bold text-balance sm:text-[2rem] sm:leading-10">
               {title}
             </h1>
             {badge}

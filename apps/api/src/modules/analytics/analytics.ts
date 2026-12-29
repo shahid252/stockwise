@@ -11,6 +11,7 @@ import { currentStockTotals } from '../inventory/valuation';
 import { REPORTS } from '../reports/report-definitions';
 import { SettingsService } from '../settings/settings.service';
 import { stockHistory } from './stock-history';
+import { workspaceContext } from '../../common/workspace-context';
 
 type TurnoverRating = 'HEALTHY' | 'MODERATE' | 'SLOW';
 
@@ -161,7 +162,7 @@ export class AnalyticsService {
              SUM(p.quantity_on_hand)::bigint::text AS units
       FROM products p
       JOIN categories c ON c.id = p.category_id
-      WHERE p.quantity_on_hand > 0
+      WHERE p.quantity_on_hand > 0 AND p.workspace_id = ${workspaceContext.require()}::uuid
       GROUP BY c.id, c.name
       ORDER BY SUM(p.quantity_on_hand * p.cost_price) DESC, c.name`;
     const total = rows.reduce((sum, row) => sum + Number(row.value), 0);

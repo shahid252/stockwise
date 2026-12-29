@@ -227,9 +227,9 @@ describe('Udhaar (customer credit)', () => {
   it('never lets an account line be edited or deleted', async () => {
     await udhaarSale(ali.id, [line(cable, 1, 600)]).expect(201);
     await expect(
-      ctx.prisma.client.customerLedgerEntry.updateMany({ data: { note: 'sneaky' } }),
+      ctx.prisma.unscoped.customerLedgerEntry.updateMany({ data: { note: 'sneaky' } }),
     ).rejects.toThrow();
-    await expect(ctx.prisma.client.customerLedgerEntry.deleteMany({})).rejects.toThrow();
+    await expect(ctx.prisma.unscoped.customerLedgerEntry.deleteMany({})).rejects.toThrow();
     expect((await statement(ali.id)).currentBalance).toBe(600);
   });
 

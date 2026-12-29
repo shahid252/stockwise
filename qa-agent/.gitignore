@@ -1,0 +1,4 @@
+node_modules/
+QA-REPORTS/
+knowledge/
+.env.qa

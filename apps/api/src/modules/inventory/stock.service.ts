@@ -10,6 +10,7 @@ import {
 import { NotificationsService } from '../notifications/notifications.service';
 import { SettingsService } from '../settings/settings.service';
 import { stockStatus } from './stock-rules';
+import { workspaceContext } from '../../common/workspace-context';
 
 export interface StockChange {
   productId: string;
@@ -51,6 +52,7 @@ export class StockService {
     await tx.$queryRaw`
       SELECT id FROM products
       WHERE id IN (${Prisma.join(ids.map((id) => Prisma.sql`${id}::uuid`))})
+        AND workspace_id = ${workspaceContext.require()}::uuid
       ORDER BY id
       FOR UPDATE`;
   }
@@ -111,6 +113,7 @@ export class StockService {
 
       await tx.stockMovement.create({
         data: {
+          workspaceId: product.workspaceId,
           productId: product.id,
           type: change.type,
           quantity: change.quantity,

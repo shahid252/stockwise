@@ -41,9 +41,9 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     label: 'Workspace',
     items: [
+      overview,
       { to: '/sales/new', label: 'New sale', icon: ShoppingCartIcon },
       { to: '/udhaar', label: 'Udhaar', icon: HandCoinsIcon },
-      overview,
       inventory,
       orders,
       { to: '/purchase-orders', label: 'Purchase orders', icon: TruckIcon },
