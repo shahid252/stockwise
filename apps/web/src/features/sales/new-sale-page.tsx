@@ -222,7 +222,7 @@ export default function NewSalePage() {
           <p className="text-sm text-muted-foreground">
             Saved and stock updated. {done.items.length} product{done.items.length === 1 ? '' : 's'}
             {done.paymentType === 'UDHAAR' && done.customer
-              ? `, added to ${done.customer.name}'s udhaar (now owes ${money.format(done.udhaar?.newBalance ?? 0)})`
+              ? `, added to ${done.customer.name}'s installment (now owes ${money.format(done.udhaar?.newBalance ?? 0)})`
               : ', paid in cash'}
             .
           </p>
@@ -365,7 +365,7 @@ export default function NewSalePage() {
                 disabled={createSale.isPending}
                 onClick={() => setPayStep('udhaar')}
               >
-                Udhaar
+                Installment
               </Button>
             </div>
           ) : (

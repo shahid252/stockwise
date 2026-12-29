@@ -16,7 +16,7 @@ function WhatsAppLogo({ className }: { className?: string }) {
 }
 
 /**
- * Share an udhaar bill on WhatsApp as a picture or PDF.
+ * Share an installment bill on WhatsApp as a picture or PDF.
  * On a phone the share sheet opens with the file attached (pick WhatsApp). Where the browser cannot share files
  * (most laptops) the file is saved and the customer's WhatsApp chat opens, ready for the file to be attached.
  */

@@ -17,6 +17,9 @@ export const queryClient = new QueryClient({
     },
     mutations: {
       retry: false,
+      // Send the request even when the browser says it is offline, so the person gets a real
+      // "could not reach the server" error instead of a button that spins forever.
+      networkMode: 'always',
     },
   },
 });

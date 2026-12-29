@@ -109,7 +109,7 @@ export async function run(ctx) {
         ok(await page.getByRole('link', { name }).last().isVisible(), `tab "${name}" missing`);
       await page.getByRole('link', { name: 'More' }).last().click();
       await page.waitForURL(/\/more/);
-      for (const name of ['New sale', 'Udhaar', 'Suppliers', 'Customers'])
+      for (const name of ['New sale', 'Installments', 'Suppliers', 'Customers'])
         ok((await page.getByText(name).count()) > 0, `"${name}" is unreachable on a phone`);
     },
   );
@@ -127,7 +127,7 @@ export async function run(ctx) {
       for (const need of [
         'Overview',
         'New sale',
-        'Udhaar',
+        'Installments',
         'Inventory',
         'Orders',
         'Purchase orders',

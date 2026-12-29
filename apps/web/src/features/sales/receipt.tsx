@@ -82,7 +82,7 @@ export function Receipt({ order, width }: { order: SalesOrder; width: ReceiptWid
         </>
       )}
       {row('TOTAL', money.format(order.total), true)}
-      {row('Paid by', order.paymentType === 'UDHAAR' ? 'Udhaar' : 'Cash')}
+      {row('Paid by', order.paymentType === 'UDHAAR' ? 'Installment' : 'Cash')}
       {order.customer && row('Customer', order.customer.name)}
       {order.udhaar && (
         <>

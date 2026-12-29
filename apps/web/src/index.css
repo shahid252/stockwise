@@ -2,6 +2,9 @@
 @import 'tw-animate-css';
 /* Shared variants and utilities the shadcn/ui components rely on (vendored from the shadcn CLI). */
 @import './styles/shadcn.css';
+
+/* Dark theme: add the `dark` class to <html> (done by the theme provider). */
+@custom-variant dark (&:is(.dark *));
 @import '@fontsource-variable/manrope';
 @import '@fontsource-variable/sora';
 
@@ -24,6 +27,7 @@
   --primary-foreground: #ffffff;
   --forest: #0b3b2e; /* deep green: headings, trend-chart surface */
   --forest-foreground: #eef6f1;
+  --forest-surface: #0b3b2e; /* deep green panels; never changes with the theme */
   --signal: #f5a524; /* amber: chart highlight, active marker, avatar */
   --signal-foreground: #3a2503;
 
@@ -78,6 +82,62 @@
   --sidebar-ring: #0f7a56;
 }
 
+/* Dark theme: same names, darker values. Status tones are lightened so text stays readable. */
+.dark {
+  color-scheme: dark;
+  --background: #0e1714;
+  --foreground: #e6efe9;
+  --card: #15211c;
+  --card-foreground: #e6efe9;
+  --popover: #15211c;
+  --popover-foreground: #e6efe9;
+
+  --primary: #19a373;
+  --primary-foreground: #04150f;
+  --forest: #d9eee3; /* headings */
+  --forest-foreground: #eef6f1;
+  --forest-surface: #0b3b2e;
+  --signal: #f5a524;
+  --signal-foreground: #3a2503;
+
+  --secondary: #1b2924;
+  --secondary-foreground: #d9eee3;
+  --muted: #1b2924;
+  --muted-foreground: #9bb0a6;
+  --accent: #22332c;
+  --accent-foreground: #e6efe9;
+
+  --border: #2a3b34;
+  --input: #35483f;
+  --ring: #19a373;
+
+  --success: #7fddb0;
+  --success-soft: #12372a;
+  --warning: #f3c06a;
+  --warning-soft: #3d2d0c;
+  --danger: #ff9aa9;
+  --danger-soft: #451720;
+  --info: #8cc8f0;
+  --info-soft: #12303f;
+  --neutral: #b4c4bc;
+  --neutral-soft: #25322d;
+  --destructive: #d93a52;
+
+  --chart-emerald: #2fbf8c;
+  --chart-amber: #f5b13d;
+  --chart-amber-deep: #f0a62a;
+  --chart-grid: #2a3b34;
+
+  --sidebar: #111b17;
+  --sidebar-foreground: #c5d6cd;
+  --sidebar-primary: #19a373;
+  --sidebar-primary-foreground: #04150f;
+  --sidebar-accent: #1d2c26;
+  --sidebar-accent-foreground: #e6efe9;
+  --sidebar-border: #2a3b34;
+  --sidebar-ring: #19a373;
+}
+
 @theme inline {
   /* The same pairing as raviya.app: Manrope for text, Sora for headings and big numbers. */
   --font-sans:
@@ -97,6 +157,7 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-forest: var(--forest);
   --color-forest-foreground: var(--forest-foreground);
+  --color-forest-surface: var(--forest-surface);
   --color-signal: var(--signal);
   --color-signal-foreground: var(--signal-foreground);
   --color-secondary: var(--secondary);

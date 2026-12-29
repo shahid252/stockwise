@@ -22,7 +22,7 @@ import { ApiError, errorMessage } from '@/lib/api-client';
 import { formatDateTime } from '@/lib/format';
 
 const TYPE_LABEL = {
-  UDHAAR_SALE: 'Sale on udhaar',
+  UDHAAR_SALE: 'Sale on installment',
   PAYMENT: 'Payment received',
   CORRECTION: 'Correction',
 } as const;
@@ -44,7 +44,7 @@ export default function UdhaarCustomerPage() {
       <div className="space-y-3">
         <p className="text-sm">{query.error ? errorMessage(query.error) : 'Customer not found.'}</p>
         <Link to="/udhaar" className="text-sm text-primary underline">
-          Back to udhaar
+          Back to installments
         </Link>
       </div>
     );
@@ -54,7 +54,7 @@ export default function UdhaarCustomerPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        back={{ to: '/udhaar', label: 'Udhaar' }}
+        back={{ to: '/udhaar', label: 'Installments' }}
         title={statement.customer.name}
         description={statement.customer.phone ?? 'No phone number'}
         actions={
@@ -79,7 +79,7 @@ export default function UdhaarCustomerPage() {
           {money.format(statement.currentBalance)}
         </p>
         {statement.currentBalance <= 0 && (
-          <p className="mt-1 text-sm text-forest">Udhaar clear. Nothing is owed.</p>
+          <p className="mt-1 text-sm text-forest">Installment clear. Nothing is owed.</p>
         )}
       </div>
 

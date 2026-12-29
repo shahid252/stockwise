@@ -117,7 +117,7 @@ export const router = createBrowserRouter([
       section('sales', 'Sales', [
         page('new', () => import('@/features/sales/new-sale-page'), { crumb: 'New sale' }),
       ]),
-      section('udhaar', 'Udhaar', [
+      section('udhaar', 'Installments', [
         page(undefined, () => import('@/features/udhaar/udhaar-page'), {}),
         page(':id', () => import('@/features/udhaar/udhaar-customer-page'), {
           crumb: 'Customer bill',

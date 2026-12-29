@@ -73,7 +73,7 @@ export class SalesService {
     if (existing) return this.orders.get(existing.id);
 
     if (dto.paymentType === 'UDHAAR' && !dto.customerId) {
-      throw AppError.field('customerId', 'Choose the customer who is taking this on udhaar.');
+      throw AppError.field('customerId', 'Choose the customer who is taking this as an installment.');
     }
     if (dto.paymentType === 'CASH' && dto.customerId) {
       throw AppError.field('customerId', 'A cash sale is a walk-in sale. Leave the customer out.');

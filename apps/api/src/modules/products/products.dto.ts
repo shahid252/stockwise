@@ -1,4 +1,4 @@
-import { IntersectionType } from '@nestjs/swagger';
+import { IntersectionType, OmitType } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
   IsIn,
@@ -89,11 +89,15 @@ const money = { allowNaN: false, allowInfinity: false, maxDecimalPlaces: 2 };
 
 export class UpdateProductDto {
   @IsOptional()
-  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim().toUpperCase() : value,
+  )
   @IsString()
   @MinLength(1, { message: 'Enter a SKU.' })
   @MaxLength(40, { message: 'Keep the SKU under 40 characters.' })
-  @Matches(/^[A-Z0-9][A-Z0-9._-]*$/, { message: 'Use letters, numbers, dots, dashes or underscores.' })
+  @Matches(/^[A-Z0-9][A-Z0-9._-]*$/, {
+    message: 'Use letters, numbers, dots, dashes or underscores.',
+  })
   sku?: string;
 
   @IsOptional()
@@ -142,11 +146,15 @@ export class UpdateProductDto {
 }
 
 class RequiredProductFields {
-  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim().toUpperCase() : value,
+  )
   @IsString()
   @MinLength(1, { message: 'Enter a SKU.' })
   @MaxLength(40, { message: 'Keep the SKU under 40 characters.' })
-  @Matches(/^[A-Z0-9][A-Z0-9._-]*$/, { message: 'Use letters, numbers, dots, dashes or underscores.' })
+  @Matches(/^[A-Z0-9][A-Z0-9._-]*$/, {
+    message: 'Use letters, numbers, dots, dashes or underscores.',
+  })
   sku: string;
 
   @Transform(trim)
@@ -176,4 +184,11 @@ class RequiredProductFields {
   initialQuantity?: number;
 }
 
-export class CreateProductDto extends IntersectionType(UpdateProductDto, RequiredProductFields) {}
+/**
+ * On create these fields are required. They are left out of the update rules first, because the
+ * update versions carry `@IsOptional()`, which would silently cancel the required check.
+ */
+export class CreateProductDto extends IntersectionType(
+  OmitType(UpdateProductDto, ['sku', 'name', 'categoryId', 'unitPrice', 'costPrice'] as const),
+  RequiredProductFields,
+) {}
