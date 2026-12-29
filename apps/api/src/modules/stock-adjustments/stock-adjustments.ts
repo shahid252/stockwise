@@ -14,6 +14,7 @@ import { PrismaService, type Tx } from '../../database/prisma.service';
 import type { AdjustmentReason, AdjustmentStatus, Prisma } from '../../generated/prisma/client';
 import { StockService } from '../inventory/stock.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { nextNumber } from '../../common/numbers';
 
 const REASONS = ['STOCK_RECEIVED', 'DAMAGED_GOODS', 'COUNT_CORRECTION', 'CUSTOMER_RETURN', 'THEFT_OR_LOSS', 'OTHER'] as const;
 
@@ -199,6 +200,8 @@ export class StockAdjustmentsService {
 
       const adjustment = await tx.stockAdjustment.create({
         data: {
+          workspaceId: product.workspaceId,
+          number: await nextNumber(tx, 'adjustment'),
           productId: product.id,
           reason: dto.reason,
           quantity: dto.quantity,

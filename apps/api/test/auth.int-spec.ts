@@ -35,7 +35,7 @@ describe('Authentication and access control', () => {
   });
 
   it('refuses a deactivated account', async () => {
-    await ctx.prisma.client.user.update({ where: { email: 'staff@test.example' }, data: { status: 'DISABLED' } });
+    await ctx.prisma.unscoped.user.update({ where: { email: 'staff@test.example' }, data: { status: 'DISABLED' } });
     await ctx.http().post('/api/v1/auth/login').send({ email: 'staff@test.example', password: PASSWORD }).expect(401);
   });
 
@@ -54,7 +54,7 @@ describe('Authentication and access control', () => {
     expect(first.body.data.accessToken).toEqual(expect.any(String));
 
     // Move the rotation outside the grace window for concurrent tabs, then replay the old token.
-    await ctx.prisma.client.refreshToken.updateMany({
+    await ctx.prisma.unscoped.refreshToken.updateMany({
       where: { rotated: true },
       data: { revokedAt: new Date(Date.now() - 60_000) },
     });
@@ -84,7 +84,7 @@ describe('Authentication and access control', () => {
 
   it('a disabled account loses access at once, even with a valid access token', async () => {
     const staffSession = await login(ctx, 'staff@test.example');
-    await ctx.prisma.client.user.update({ where: { email: 'staff@test.example' }, data: { status: 'DISABLED' } });
+    await ctx.prisma.unscoped.user.update({ where: { email: 'staff@test.example' }, data: { status: 'DISABLED' } });
     await as(ctx, staffSession).get('/products').expect(401);
   });
 

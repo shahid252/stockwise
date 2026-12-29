@@ -60,7 +60,7 @@ export function StatCard({
         <>
           <p
             className={cn(
-              'numeral mt-2.5 text-[1.75rem] leading-9 font-medium',
+              'numeral mt-2.5 text-[clamp(1.125rem,1.5vw,1.625rem)] leading-9 font-medium tracking-tight whitespace-nowrap',
               lead ? 'text-white' : 'text-forest',
             )}
           >

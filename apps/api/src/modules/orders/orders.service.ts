@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { nextNumber } from '../../common/numbers';
 import { numberFromSearch, orderCode, PRODUCT_REF_SELECT, REF_SELECT } from '../../common/codes';
 import { AppError, type ErrorDetail } from '../../common/errors';
 import { changePct, lineTotal, num, round2 } from '../../common/money';
@@ -17,6 +18,7 @@ import type {
   OrderSummaryView,
   OrderView,
 } from './orders.dto';
+import { workspaceContext } from '../../common/workspace-context';
 
 const SUMMARY_INCLUDE = { customer: { select: REF_SELECT } } as const satisfies Prisma.SalesOrderInclude;
 const DETAIL_INCLUDE = {
@@ -207,14 +209,17 @@ export class OrdersService {
       });
       const total = lines.reduce((sum, line) => sum.add(line.lineTotal), new Prisma.Decimal(0));
 
+      const workspaceId = workspaceContext.require();
       const order = await tx.salesOrder.create({
         data: {
+          workspaceId,
+          number: await nextNumber(tx, 'salesOrder'),
           customerId: dto.customerId,
           notes: dto.notes ?? null,
           itemCount: lines.reduce((sum, line) => sum + line.quantity, 0),
           total,
           createdById: user.id,
-          items: { create: lines },
+          items: { create: lines.map((line) => ({ ...line, workspaceId })) },
         },
       });
       await refreshCustomerTotals(tx, dto.customerId);

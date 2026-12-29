@@ -1,10 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { AppError } from '../../common/errors';
+import { workspaceContext } from '../../common/workspace-context';
 import { type Db, PrismaService } from '../../database/prisma.service';
-import type { StoreSettings } from '../../generated/prisma/client';
-import { LOGO_MAX_BYTES, type SettingsView, toSettingsView, type UpdateSettingsDto } from './settings.dto';
-
-const SETTINGS_ID = 1;
+import { Prisma, type StoreSettings } from '../../generated/prisma/client';
+import {
+  LOGO_MAX_BYTES,
+  type SettingsView,
+  toSettingsView,
+  type UpdateSettingsDto,
+} from './settings.dto';
 
 function isCurrency(code: string): boolean {
   try {
@@ -19,12 +23,21 @@ function isCurrency(code: string): boolean {
 export class SettingsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** The single settings row, created with defaults the first time it is read. */
+  /** This shop's settings row, created with defaults the first time it is read. */
   async load(db: Db = this.prisma.client): Promise<StoreSettings> {
-    return (
-      (await db.storeSettings.findUnique({ where: { id: SETTINGS_ID } })) ??
-      (await db.storeSettings.upsert({ where: { id: SETTINGS_ID }, create: { id: SETTINGS_ID }, update: {} }))
-    );
+    const workspaceId = workspaceContext.require();
+    const existing = await db.storeSettings.findFirst({ where: { workspaceId } });
+    if (existing) return existing;
+    try {
+      return await db.storeSettings.create({ data: { workspaceId } });
+    } catch (error) {
+      // Two requests made the row at the same moment: the other one won, read its row.
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        const winner = await db.storeSettings.findFirst({ where: { workspaceId } });
+        if (winner) return winner;
+      }
+      throw error;
+    }
   }
 
   async get(): Promise<SettingsView> {
@@ -41,9 +54,9 @@ export class SettingsService {
         throw AppError.field('logoDataUrl', 'The logo must be 200 KB or smaller.');
       }
     }
-    await this.load();
+    const current = await this.load();
     const settings = await this.prisma.client.storeSettings.update({
-      where: { id: SETTINGS_ID },
+      where: { id: current.id },
       data: {
         storeName: dto.storeName,
         contactEmail: dto.contactEmail,

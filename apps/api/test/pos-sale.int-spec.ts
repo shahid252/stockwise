@@ -147,7 +147,7 @@ describe('Counter sale (POS)', () => {
     });
     expect(await stockOf(charger.id)).toBe(10);
     expect(await stockOf(phone.id)).toBe(5);
-    expect(await ctx.prisma.client.salesOrder.count()).toBe(0);
+    expect(await ctx.prisma.unscoped.salesOrder.count()).toBe(0);
   });
 
   it('refuses a sale when the price changed since it was shown', async () => {
@@ -169,7 +169,7 @@ describe('Counter sale (POS)', () => {
     const again = await sale(body).expect(201);
     expect(again.body.data.id).toBe(first.body.data.id);
     expect(await stockOf(charger.id)).toBe(7);
-    expect(await ctx.prisma.client.salesOrder.count()).toBe(1);
+    expect(await ctx.prisma.unscoped.salesOrder.count()).toBe(1);
 
     // Two at the same moment: still one sale.
     const racing = {

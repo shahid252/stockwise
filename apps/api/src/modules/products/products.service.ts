@@ -22,6 +22,7 @@ import type {
   ProductView,
   UpdateProductDto,
 } from './products.dto';
+import { workspaceContext } from '../../common/workspace-context';
 
 export const PRODUCT_INCLUDE = {
   category: { select: { id: true, name: true } },
@@ -161,6 +162,7 @@ export class ProductsService {
     const id = await this.prisma.transaction(async (tx) => {
       const product = await tx.product.create({
         data: {
+          workspaceId: workspaceContext.require(),
           sku: dto.sku,
           name: dto.name,
           description: dto.description ?? null,
@@ -234,7 +236,7 @@ export class ProductsService {
   }
 
   private async assertSkuFree(sku: string, exceptId?: string): Promise<void> {
-    const clash = await this.prisma.client.product.findUnique({ where: { sku }, select: { id: true } });
+    const clash = await this.prisma.client.product.findFirst({ where: { sku }, select: { id: true } });
     if (clash && clash.id !== exceptId) {
       const message = 'Another product already uses this SKU.';
       throw AppError.conflict(message, [{ field: 'sku', message }]);

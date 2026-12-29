@@ -11,6 +11,7 @@ import { blankToNull, isPresent, lowerBlankToNull, trim } from '../../common/tex
 import { dayStart, monthStart, today } from '../../common/time';
 import { type Db, PrismaService } from '../../database/prisma.service';
 import type { Customer, Prisma } from '../../generated/prisma/client';
+import { workspaceContext } from '../../common/workspace-context';
 
 export type CustomerType = 'NEW' | 'RETURNING';
 
@@ -191,6 +192,7 @@ export class CustomersService {
     return toCustomerView(
       await this.prisma.client.customer.create({
         data: {
+          workspaceId: workspaceContext.require(),
           name: dto.name,
           email: dto.email ?? null,
           phone: dto.phone ?? null,
@@ -225,7 +227,7 @@ export class CustomersService {
   }
 
   private async assertEmailFree(email: string, exceptId?: string): Promise<void> {
-    const clash = await this.prisma.client.customer.findUnique({ where: { email }, select: { id: true } });
+    const clash = await this.prisma.client.customer.findFirst({ where: { email }, select: { id: true } });
     if (clash && clash.id !== exceptId) {
       const message = 'Another customer already uses this email.';
       throw AppError.conflict(message, [{ field: 'email', message }]);

@@ -1,6 +1,7 @@
 import { type DayRange, dayStart, addDays, listDays, today } from '../../common/time';
 import type { Db } from '../../database/prisma.service';
 import { currentStockTotals } from '../inventory/valuation';
+import { workspaceContext } from '../../common/workspace-context';
 
 export interface DayTotals {
   date: string;
@@ -32,11 +33,17 @@ interface Position {
  * A manual edit of a product's cost does not write a ledger entry, so days before such an edit
  * are valued at the cost then on record. Today is always the live figure.
  */
-export async function stockHistory(db: Db, range: DayRange, timeZone: string): Promise<StockHistory> {
-  const opening = await db.$queryRaw<{ product_id: string; balance_after: number; cost_after: string }[]>`
+export async function stockHistory(
+  db: Db,
+  range: DayRange,
+  timeZone: string,
+): Promise<StockHistory> {
+  const opening = await db.$queryRaw<
+    { product_id: string; balance_after: number; cost_after: string }[]
+  >`
     SELECT DISTINCT ON (product_id) product_id, balance_after, cost_after::text AS cost_after
     FROM stock_movements
-    WHERE created_at < ${range.start}
+    WHERE created_at < ${range.start} AND workspace_id = ${workspaceContext.require()}::uuid
     ORDER BY product_id, created_at DESC, id DESC`;
 
   const positions = new Map<string, Position>();
@@ -77,7 +84,8 @@ export async function stockHistory(db: Db, range: DayRange, timeZone: string): P
     days.push({ date, value: round(value), units });
   }
 
-  let closing = days.length > 0 ? { value: days.at(-1)!.value, units: days.at(-1)!.units } : openingTotals;
+  let closing =
+    days.length > 0 ? { value: days.at(-1)!.value, units: days.at(-1)!.units } : openingTotals;
   if (range.to >= today(timeZone)) {
     closing = await currentStockTotals(db);
     if (days.length > 0) days[days.length - 1] = { date: days.at(-1)!.date, ...closing };

@@ -17,6 +17,8 @@ import type {
   ReceivePurchaseOrderDto,
   SavePurchaseOrderDto,
 } from './purchase-orders.dto';
+import { workspaceContext } from '../../common/workspace-context';
+import { nextNumber } from '../../common/numbers';
 
 const SUMMARY_INCLUDE = { supplier: { select: REF_SELECT } } as const satisfies Prisma.PurchaseOrderInclude;
 const DETAIL_INCLUDE = {
@@ -143,8 +145,15 @@ export class PurchaseOrdersService {
   async create(dto: SavePurchaseOrderDto, user: AuthUser): Promise<PurchaseOrderView> {
     const id = await this.prisma.transaction(async (tx) => {
       const data = await this.prepare(tx, dto);
+      const workspaceId = workspaceContext.require();
       const order = await tx.purchaseOrder.create({
-        data: { ...data.order, createdById: user.id, items: { create: data.lines } },
+        data: {
+          ...data.order,
+          workspaceId,
+          number: await nextNumber(tx, 'purchaseOrder'),
+          createdById: user.id,
+          items: { create: data.lines.map((line) => ({ ...line, workspaceId })) },
+        },
       });
       return order.id;
     });
@@ -157,7 +166,7 @@ export class PurchaseOrdersService {
       await this.requireStatus(tx, id, ['DRAFT'], 'Only a draft can be edited. Cancel this purchase order and create a new one instead.');
       const data = await this.prepare(tx, dto);
       await tx.purchaseOrderItem.deleteMany({ where: { purchaseOrderId: id } });
-      await tx.purchaseOrder.update({ where: { id }, data: { ...data.order, items: { create: data.lines } } });
+      await tx.purchaseOrder.update({ where: { id }, data: { ...data.order, items: { create: data.lines.map((line) => ({ ...line, workspaceId: workspaceContext.require() })) } } });
     });
     return this.get(id);
   }

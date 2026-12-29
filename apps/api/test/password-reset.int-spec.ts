@@ -47,7 +47,7 @@ describe('Forgot and reset password', () => {
     });
     expect(tokenFrom(outbox[0]!).length).toBeGreaterThan(20);
     // Only a hash is stored, never the token itself.
-    const stored = await ctx.prisma.client.passwordResetToken.findFirstOrThrow();
+    const stored = await ctx.prisma.unscoped.passwordResetToken.findFirstOrThrow();
     expect(stored.tokenHash).toHaveLength(64);
     expect(stored.tokenHash).not.toContain(tokenFrom(outbox[0]!));
   });
@@ -61,7 +61,7 @@ describe('Forgot and reset password', () => {
   });
 
   it('sends nothing to a deactivated account', async () => {
-    await ctx.prisma.client.user.update({
+    await ctx.prisma.unscoped.user.update({
       where: { email: 'staff@test.example' },
       data: { status: 'DISABLED' },
     });
@@ -115,7 +115,7 @@ describe('Forgot and reset password', () => {
   it('refuses an expired link', async () => {
     await forgot('staff@test.example').expect(204);
     await mailArrived(1);
-    await ctx.prisma.client.passwordResetToken.updateMany({
+    await ctx.prisma.unscoped.passwordResetToken.updateMany({
       data: { expiresAt: new Date(Date.now() - 1000) },
     });
     await reset(tokenFrom(outbox[0]!)).expect(400);

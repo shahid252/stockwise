@@ -40,7 +40,7 @@ in shell history). List names with `clouzark env ls -p <project>`; values stay h
 | `MAIL_FROM` | The From address, e.g. `Stockwise <no-reply@yourdomain.com>` |
 | `PUBLIC_APP_URL` | The public web address, e.g. `https://stockwise-web.clouzark.app`. Reset emails link here |
 | `RESET_TOKEN_TTL_MINUTES` | How long a reset link works. Default `60` |
-| `ALLOW_SIGNUP` | `false` (the default). Set `true` only if anyone may create a Staff account from the sign-in page |
+| `ALLOW_SIGNUP` | `false` (the default). Set `true` to let anyone open their own shop from the sign-in page: each sign-up gets a **separate workspace** and becomes its admin, and cannot see any other shop's data |
 | `CORS_ALLOWED_ORIGINS` | Empty |
 
 **stockwise-web**
@@ -87,3 +87,11 @@ value.
   `API_ORIGIN` set, or `node apps/api/dist/main.js`).
 - Roll back with `clouzark promote <previous deployment id>` (or `clouzark rollback`).
 - Run one API instance: rate-limit counters are kept in memory.
+
+## Workspaces (one per shop)
+
+Every shop has its own workspace. Everything a shop owns (products, categories, suppliers, customers, orders, purchase orders, stock adjustments, the udhaar account, users and settings) carries a `workspace_id`, and the API limits every query to the signed-in user's workspace. A query that forgets the workspace is refused, not run unrestricted.
+
+- **Migration `workspaces`:** existing data becomes one workspace (nothing is deleted); the people who already have accounts stay in it. Run `pnpm db:deploy` as usual. Order, purchase-order and adjustment numbers now count from 1001 in each shop.
+- **Sign-up:** opens a new workspace with the person as its admin. Further team members are added by that admin in Settings › Team and always join the admin's own shop. An email address belongs to one account in total.
+- **First admin (seed):** `pnpm db:seed` creates the first admin in the existing workspace, or in a new one on an empty database.

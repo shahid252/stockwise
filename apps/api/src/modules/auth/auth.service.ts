@@ -48,7 +48,7 @@ export class AuthService {
       'That email and password do not match.',
     );
 
-    const user = await this.prisma.client.user.findUnique({ where: { email } });
+    const user = await this.prisma.unscoped.user.findUnique({ where: { email } });
     if (!user) {
       await verifyAgainstDecoy(password);
       throw invalid;
@@ -57,14 +57,14 @@ export class AuthService {
     if (!(await verifyPassword(user.passwordHash, password)) || user.status !== 'ACTIVE')
       throw invalid;
 
-    const signedIn = await this.prisma.client.user.update({
+    const signedIn = await this.prisma.unscoped.user.update({
       where: { id: user.id },
       data: { lastLoginAt: new Date() },
     });
     return this.issue(signedIn, randomUUID());
   }
 
-  /** Create a Staff account (the lowest role) and sign it in. Only when ALLOW_SIGNUP is on. */
+  /** Open a new shop with its owner (an admin) and sign them in. Only when ALLOW_SIGNUP is on. */
   async signup(dto: SignupDto): Promise<IssuedSession> {
     if (!this.env.ALLOW_SIGNUP) {
       throw new AppError(
@@ -73,22 +73,32 @@ export class AuthService {
         'Sign-up is turned off. Ask a workspace admin for an account.',
       );
     }
-    if (await this.prisma.client.user.findUnique({ where: { email: dto.email } })) {
+    if (await this.prisma.unscoped.user.findUnique({ where: { email: dto.email } })) {
       throw AppError.field('email', 'An account with this email already exists. Sign in instead.');
     }
-    const user = await this.prisma.client.user.create({
-      data: {
-        name: dto.name,
-        email: dto.email,
-        companyName: dto.companyName || null,
-        phone: dto.phone || null,
-        country: dto.country || null,
-        shopCategories: [...new Set(dto.shopCategories ?? [])],
-        // A new sign-up is welcomed with the setup guide; everyone else starts with it closed.
-        setupGuide: { panel: 'welcome', manual: [], activeStep: null },
-        role: 'STAFF',
-        passwordHash: await hashPassword(dto.password),
-      },
+    // A sign-up opens a new shop of its own and its owner is that shop's admin. Nobody joins
+    // someone else's shop this way: other people are added by the shop's admin in Settings › Team.
+    const passwordHash = await hashPassword(dto.password);
+    const user = await this.prisma.unscopedTransaction(async (tx) => {
+      const workspace = await tx.workspace.create({ data: {} });
+      await tx.storeSettings.create({
+        data: { workspaceId: workspace.id, storeName: dto.companyName || 'My shop' },
+      });
+      return tx.user.create({
+        data: {
+          workspaceId: workspace.id,
+          name: dto.name,
+          email: dto.email,
+          companyName: dto.companyName || null,
+          phone: dto.phone || null,
+          country: dto.country || null,
+          shopCategories: [...new Set(dto.shopCategories ?? [])],
+          // A new sign-up is welcomed with the setup guide; everyone else starts with it closed.
+          setupGuide: { panel: 'welcome', manual: [], activeStep: null },
+          role: 'ADMIN',
+          passwordHash,
+        },
+      });
     });
     return this.issue(user, randomUUID());
   }
@@ -104,12 +114,12 @@ export class AuthService {
    * same reason: an existing account must not answer more slowly.
    */
   async forgotPassword(email: string): Promise<void> {
-    const user = await this.prisma.client.user.findUnique({ where: { email } });
+    const user = await this.prisma.unscoped.user.findUnique({ where: { email } });
     if (!user || user.status !== 'ACTIVE') return;
 
     const rawToken = randomBytes(32).toString('base64url');
     const expiresAt = new Date(Date.now() + this.env.RESET_TOKEN_TTL_MINUTES * 60_000);
-    await this.prisma.transaction(async (tx) => {
+    await this.prisma.unscopedTransaction(async (tx) => {
       // Only the newest link works.
       await tx.passwordResetToken.updateMany({
         where: { userId: user.id, usedAt: null },
@@ -146,7 +156,7 @@ export class AuthService {
       'token',
       'This reset link is invalid or has expired. Ask for a new one.',
     );
-    const token = await this.prisma.client.passwordResetToken.findUnique({
+    const token = await this.prisma.unscoped.passwordResetToken.findUnique({
       where: { tokenHash: sha256(dto.token) },
       include: { user: true },
     });
@@ -154,7 +164,7 @@ export class AuthService {
       throw invalid;
 
     const passwordHash = await hashPassword(dto.newPassword);
-    const used = await this.prisma.transaction(async (tx) => {
+    const used = await this.prisma.unscopedTransaction(async (tx) => {
       // The conditional update makes the link single-use even if two requests race.
       const claimed = await tx.passwordResetToken.updateMany({
         where: { id: token.id, usedAt: null },
@@ -176,7 +186,7 @@ export class AuthService {
     const expired = AppError.unauthenticated('Your session has expired. Sign in again.');
     if (!rawToken) throw expired;
 
-    const token = await this.prisma.client.refreshToken.findUnique({
+    const token = await this.prisma.unscoped.refreshToken.findUnique({
       where: { tokenHash: sha256(rawToken) },
       include: { user: true },
     });
@@ -188,7 +198,7 @@ export class AuthService {
       if (!recentRotation) {
         // A rotated or signed-out token came back: assume it was stolen and end every session
         // that descends from the same sign-in.
-        await this.prisma.client.refreshToken.updateMany({
+        await this.prisma.unscoped.refreshToken.updateMany({
           where: { familyId: token.familyId, revokedAt: null },
           data: { revokedAt: new Date() },
         });
@@ -198,7 +208,7 @@ export class AuthService {
         throw expired;
       }
     } else {
-      await this.prisma.client.refreshToken.update({
+      await this.prisma.unscoped.refreshToken.update({
         where: { id: token.id },
         data: { revokedAt: new Date(), rotated: true },
       });
@@ -209,21 +219,21 @@ export class AuthService {
   /** End the session behind this refresh token. Unknown tokens are ignored. */
   async logout(rawToken: string | undefined): Promise<void> {
     if (!rawToken) return;
-    await this.prisma.client.refreshToken.updateMany({
+    await this.prisma.unscoped.refreshToken.updateMany({
       where: { tokenHash: sha256(rawToken), revokedAt: null },
       data: { revokedAt: new Date() },
     });
   }
 
   async me(userId: string): Promise<UserView> {
-    const user = await this.prisma.client.user.findUnique({ where: { id: userId } });
+    const user = await this.prisma.unscoped.user.findUnique({ where: { id: userId } });
     if (!user) throw AppError.unauthenticated();
     return toUserView(user);
   }
 
   async updateProfile(userId: string, name: string): Promise<UserView> {
     return toUserView(
-      await this.prisma.client.user.update({ where: { id: userId }, data: { name } }),
+      await this.prisma.unscoped.user.update({ where: { id: userId }, data: { name } }),
     );
   }
 
@@ -233,7 +243,7 @@ export class AuthService {
     dto: ChangePasswordDto,
     currentRawToken: string | undefined,
   ): Promise<void> {
-    const user = await this.prisma.client.user.findUnique({ where: { id: userId } });
+    const user = await this.prisma.unscoped.user.findUnique({ where: { id: userId } });
     if (!user) throw AppError.unauthenticated();
 
     // A 400, not a 401: the caller is signed in; one field of the form is wrong.
@@ -246,12 +256,12 @@ export class AuthService {
 
     const passwordHash = await hashPassword(dto.newPassword);
     const keep = currentRawToken
-      ? await this.prisma.client.refreshToken.findUnique({
+      ? await this.prisma.unscoped.refreshToken.findUnique({
           where: { tokenHash: sha256(currentRawToken) },
         })
       : null;
 
-    await this.prisma.transaction(async (tx) => {
+    await this.prisma.unscopedTransaction(async (tx) => {
       await tx.user.update({ where: { id: userId }, data: { passwordHash } });
       await tx.refreshToken.updateMany({
         where: {
@@ -266,7 +276,7 @@ export class AuthService {
 
   /** Revoke every session of a user (password reset by an admin, account disabled). */
   async revokeAllSessions(userId: string): Promise<void> {
-    await this.prisma.client.refreshToken.updateMany({
+    await this.prisma.unscoped.refreshToken.updateMany({
       where: { userId, revokedAt: null },
       data: { revokedAt: new Date() },
     });
@@ -285,7 +295,7 @@ export class AuthService {
           expiresIn: this.env.JWT_ACCESS_TTL_SECONDS,
         },
       ),
-      this.prisma.client.refreshToken.create({
+      this.prisma.unscoped.refreshToken.create({
         data: {
           userId: user.id,
           tokenHash: sha256(refreshToken),

@@ -21,7 +21,7 @@ describe('Public sign-up is off by default', () => {
 
     const res = await ctx.http().post('/api/v1/auth/signup').send(NEW_MEMBER).expect(403);
     expect(res.body.error).toMatchObject({ code: 'FORBIDDEN' });
-    expect(await ctx.prisma.client.user.count()).toBe(0);
+    expect(await ctx.prisma.unscoped.user.count()).toBe(0);
   });
 });
 
@@ -43,14 +43,14 @@ describe('Public sign-up when ALLOW_SIGNUP is on', () => {
     delete process.env.ALLOW_SIGNUP;
   });
 
-  it('creates a Staff account, signs it in, and never returns the password hash', async () => {
+  it('opens a new shop for the person, signs them in as its admin, and never returns the password hash', async () => {
     const status = await ctx.http().get('/api/v1/auth/signup-status').expect(200);
     expect(status.body.data).toEqual({ enabled: true });
 
     const res = await ctx.http().post('/api/v1/auth/signup').send(NEW_MEMBER).expect(201);
     expect(res.body.data).toMatchObject({
       expiresIn: 900,
-      user: { email: 'new.member@test.example', name: 'New Member', role: 'STAFF' },
+      user: { email: 'new.member@test.example', name: 'New Member', role: 'ADMIN' },
     });
     expect(JSON.stringify(res.body)).not.toMatch(/passwordHash|password_hash/);
     const cookie = ([] as string[]).concat(res.headers['set-cookie'] ?? []).join(';');
@@ -75,7 +75,7 @@ describe('Public sign-up when ALLOW_SIGNUP is on', () => {
       shopCategories: ['Mobile Repair', 'Mobile Accessories', 'Mobile Repair'],
     };
     await ctx.http().post('/api/v1/auth/signup').send(profile).expect(201);
-    const saved = await ctx.prisma.client.user.findUniqueOrThrow({
+    const saved = await ctx.prisma.unscoped.user.findUniqueOrThrow({
       where: { email: 'profile@test.example' },
     });
     expect(saved).toMatchObject({
@@ -97,14 +97,45 @@ describe('Public sign-up when ALLOW_SIGNUP is on', () => {
       .expect(400);
   });
 
-  it('ignores a role sent by the caller: nobody can sign up as an admin', async () => {
+  it("never puts a sign-up into someone else's shop, whatever role it asks for", async () => {
+    const existing = await ctx.prisma.unscoped.user.findFirstOrThrow({ where: { role: 'ADMIN' } });
     const res = await ctx
       .http()
       .post('/api/v1/auth/signup')
-      .send({ ...NEW_MEMBER, role: 'ADMIN' });
-    // The validation pipe may reject the unknown field or strip it; either way no admin is created.
-    if (res.status === 201) expect(res.body.data.user.role).toBe('STAFF');
-    expect(await ctx.prisma.client.user.count({ where: { role: 'ADMIN' } })).toBe(1);
+      .send({ ...NEW_MEMBER, role: 'ADMIN', workspaceId: existing.workspaceId });
+    // The validation pipe may reject the unknown fields or strip them; either way nobody joins the existing shop.
+    if (res.status === 201) {
+      const created = await ctx.prisma.unscoped.user.findUniqueOrThrow({
+        where: { email: 'new.member@test.example' },
+      });
+      expect(created.workspaceId).not.toBe(existing.workspaceId);
+    }
+    expect(
+      await ctx.prisma.unscoped.user.count({ where: { workspaceId: existing.workspaceId } }),
+    ).toBe(1);
+  });
+
+  it('gives every sign-up its own shop: one owner never sees the other\'s data', async () => {
+    const make = async (email: string, shop: string) =>
+      (
+        await ctx
+          .http()
+          .post('/api/v1/auth/signup')
+          .send({ name: 'Owner', email, password: PASSWORD, companyName: shop })
+          .expect(201)
+      ).body.data;
+    const first = await make('owner1@test.example', 'Fresh Mart');
+    const second = await make('owner2@test.example', 'Other Mart');
+    const as1 = { Authorization: `Bearer ${first.accessToken}` };
+    const as2 = { Authorization: `Bearer ${second.accessToken}` };
+    await ctx.http().post('/api/v1/categories').set(as1).send({ name: 'Mine' }).expect(201);
+    const one = await ctx.http().get('/api/v1/categories').set(as1).expect(200);
+    const two = await ctx.http().get('/api/v1/categories').set(as2).expect(200);
+    expect(one.body.data).toHaveLength(1);
+    expect(two.body.data).toHaveLength(0);
+    expect((await ctx.http().get('/api/v1/settings').set(as1).expect(200)).body.data.storeName).toBe('Fresh Mart');
+    expect((await ctx.http().get('/api/v1/settings').set(as2).expect(200)).body.data.storeName).toBe('Other Mart');
+    expect(first.user.role).toBe('ADMIN');
   });
 
   it('refuses an email that already has an account, whatever its case', async () => {
@@ -114,7 +145,7 @@ describe('Public sign-up when ALLOW_SIGNUP is on', () => {
       .send({ name: 'Imposter', email: 'ADMIN@test.example', password: PASSWORD })
       .expect(400);
     expect(res.body.error.details).toEqual([expect.objectContaining({ field: 'email' })]);
-    expect(await ctx.prisma.client.user.count()).toBe(1);
+    expect(await ctx.prisma.unscoped.user.count()).toBe(1);
   });
 
   it('validates name, email and password length', async () => {
@@ -124,6 +155,6 @@ describe('Public sign-up when ALLOW_SIGNUP is on', () => {
       { ...NEW_MEMBER, password: 'short' },
     ];
     for (const body of bad) await ctx.http().post('/api/v1/auth/signup').send(body).expect(400);
-    expect(await ctx.prisma.client.user.count()).toBe(1);
+    expect(await ctx.prisma.unscoped.user.count()).toBe(1);
   });
 });

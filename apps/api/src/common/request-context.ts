@@ -9,6 +9,8 @@ export interface AuthUser {
   email: string;
   name: string;
   role: UserRole;
+  /** The shop this user belongs to. */
+  workspaceId: string;
 }
 
 declare global {
