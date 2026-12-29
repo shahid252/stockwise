@@ -34,7 +34,7 @@ function CardHeader({ className, ...props }: React.ComponentProps<'div'>) {
 
 function CardTitle({ className, children, ...props }: React.ComponentProps<'h2'>) {
   return (
-    <h2 data-slot="card-title" className={cn('text-lg leading-snug font-medium', className)} {...props}>
+    <h2 data-slot="card-title" className={cn('text-lg leading-snug font-bold', className)} {...props}>
       {children}
     </h2>
   );

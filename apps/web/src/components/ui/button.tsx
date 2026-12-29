@@ -5,15 +5,14 @@ import { Loader2Icon } from 'lucide-react';
 import { Slot } from 'radix-ui';
 
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-[background-color,border-color,color,box-shadow,transform] duration-150 outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-semibold whitespace-nowrap transition-[background-color,border-color,color,box-shadow,transform] duration-150 outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
         default: 'bg-primary text-primary-foreground shadow-card hover:bg-primary/90',
         outline:
           'border-border bg-background text-foreground shadow-card hover:bg-muted aria-expanded:bg-muted',
-        secondary:
-          'bg-secondary text-secondary-foreground hover:bg-accent aria-expanded:bg-accent',
+        secondary: 'bg-secondary text-secondary-foreground hover:bg-accent aria-expanded:bg-accent',
         ghost: 'text-foreground hover:bg-accent aria-expanded:bg-accent',
         destructive:
           'bg-destructive text-white shadow-card hover:bg-destructive/90 focus-visible:border-destructive focus-visible:ring-destructive/30',
@@ -64,7 +63,10 @@ function Button({
       data-variant={variant}
       data-size={size}
       // While loading, the spinner takes the place of any leading icon.
-      className={cn(buttonVariants({ variant, size, className }), loading && !asChild && '[&>svg:not([data-spinner])]:hidden')}
+      className={cn(
+        buttonVariants({ variant, size, className }),
+        loading && !asChild && '[&>svg:not([data-spinner])]:hidden',
+      )}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       {...props}

@@ -83,6 +83,9 @@
   --font-sans:
     'Manrope Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-heading: 'Sora Variable', 'Manrope Variable', ui-sans-serif, system-ui, sans-serif;
+  /* Heavier weights, matching raviya.app (headings and buttons 700, labels 600). */
+  --font-weight-medium: 600;
+  --font-weight-semibold: 700;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -170,7 +173,7 @@
   h2,
   h3,
   h4 {
-    @apply font-heading text-forest;
+    @apply font-heading text-forest font-bold;
     letter-spacing: -0.015em;
   }
 
@@ -210,6 +213,7 @@
  */
 @utility numeral {
   font-family: var(--font-heading);
+  font-weight: 700;
   letter-spacing: -0.02em;
 }
 
