@@ -111,7 +111,7 @@ export default function CustomersPage() {
     },
     {
       id: 'udhaar',
-      header: 'Udhaar',
+      header: 'Installment',
       align: 'right',
       cell: (customer) =>
         customer.udhaarBalance === null ? (
@@ -272,7 +272,7 @@ export default function CustomersPage() {
               </div>
               {customer.udhaarBalance !== null && (
                 <p className="text-sm">
-                  <span className="text-muted-foreground">Udhaar: </span>
+                  <span className="text-muted-foreground">Installment: </span>
                   {customer.udhaarBalance > 0 ? (
                     <span className="font-semibold text-danger tabular-nums">
                       {money.format(customer.udhaarBalance)}

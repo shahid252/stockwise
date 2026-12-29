@@ -30,7 +30,7 @@ export function AuthShell({
 }) {
   return (
     <div className="grid min-h-dvh lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      <aside className="relative hidden flex-col justify-between bg-forest p-12 text-forest-foreground lg:flex xl:p-16">
+      <aside className="relative hidden flex-col justify-between bg-forest-surface p-12 text-forest-foreground lg:flex xl:p-16">
         <div className="flex items-center gap-3">
           <span
             aria-hidden="true"

@@ -6,7 +6,7 @@ import { monthLabel } from '@/features/udhaar/months';
 import type { Statement } from '@/types/api';
 
 const TYPE_LABEL = {
-  UDHAAR_SALE: 'Sale on udhaar',
+  UDHAAR_SALE: 'Sale on installment',
   PAYMENT: 'Payment received',
   CORRECTION: 'Correction',
 } as const;
@@ -25,7 +25,7 @@ export function StatementPrint({ statement }: { statement: Statement }) {
       <div style={{ fontWeight: 700, fontSize: '1.3em' }}>{settings?.storeName}</div>
       {settings?.phone && <div>Tel: {settings.phone}</div>}
       <h2 style={{ margin: '12px 0 2px', fontSize: '1.2em' }}>
-        Udhaar bill: {monthLabel(statement.month)}
+        Installment bill: {monthLabel(statement.month)}
       </h2>
       <div>
         Customer: <strong>{statement.customer.name}</strong>

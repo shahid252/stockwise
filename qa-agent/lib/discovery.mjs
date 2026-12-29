@@ -8,7 +8,7 @@ import { ROOT } from './paths.mjs';
 export const ROUTES = [
   ['/dashboard', 'Overview (dashboard)'],
   ['/sales/new', 'New sale (counter POS)'],
-  ['/udhaar', 'Udhaar (customer credit)'],
+  ['/udhaar', 'Installments (customer credit)'],
   ['/inventory', 'Inventory › Products'],
   ['/inventory/categories', 'Inventory › Categories'],
   ['/orders', 'Orders'],

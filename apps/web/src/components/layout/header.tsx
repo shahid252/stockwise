@@ -4,6 +4,7 @@ import { useMatches } from 'react-router';
 import { DateRangePicker } from '@/components/common/date-range-picker';
 import { useRouteUsesDateRange } from '@/components/common/page-header';
 import { Brand } from '@/components/layout/brand';
+import { ThemeToggle } from '@/components/theme-toggle';
 import { UserMenu } from '@/components/layout/user-menu';
 import { Button } from '@/components/ui/button';
 import { NotificationsMenu } from '@/features/notifications/notifications-menu';
@@ -25,7 +26,9 @@ function Breadcrumbs() {
           <Fragment key={`${crumb}-${index}`}>
             <li aria-hidden="true">/</li>
             <li
-              className={index === crumbs.length - 1 ? 'truncate text-secondary-foreground' : 'truncate'}
+              className={
+                index === crumbs.length - 1 ? 'truncate text-secondary-foreground' : 'truncate'
+              }
               aria-current={index === crumbs.length - 1 ? 'page' : undefined}
             >
               {crumb}
@@ -91,6 +94,7 @@ export function Header({ onOpenSearch, onOpenMenu }: HeaderProps) {
           </Button>
 
           {usesDateRange && <DateRangePicker className="hidden lg:inline-flex" />}
+          <ThemeToggle />
           <NotificationsMenu />
           <UserMenu />
         </div>

@@ -49,7 +49,7 @@ function rowsFor(
   rows.push({
     kind: 'pair',
     left: 'Paid by',
-    right: order.paymentType === 'UDHAAR' ? 'Udhaar' : 'Cash',
+    right: order.paymentType === 'UDHAAR' ? 'Installment' : 'Cash',
   });
   if (order.customer) rows.push({ kind: 'pair', left: 'Customer', right: order.customer.name });
   if (order.udhaar) {

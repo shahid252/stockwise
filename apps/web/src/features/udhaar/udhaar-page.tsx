@@ -17,11 +17,11 @@ export default function UdhaarPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Udhaar"
+        title="Installments"
         description="Customers who owe money. Open one to see the monthly bill and receive a payment."
       />
       <div className="rounded-xl border bg-card p-4">
-        <p className="text-sm text-muted-foreground">Total udhaar outstanding</p>
+        <p className="text-sm text-muted-foreground">Total installment outstanding</p>
         <p className="numeral text-3xl font-semibold text-forest">
           {money.format(list.data?.totalOutstanding ?? 0)}
         </p>
@@ -33,7 +33,7 @@ export default function UdhaarPage() {
           onChange={(e) => setQ(e.target.value)}
           placeholder="Search by name or phone"
           className="h-11 pl-9"
-          aria-label="Search udhaar customers"
+          aria-label="Search installment customers"
         />
       </div>
       <ul className="divide-y rounded-xl border bg-card">
@@ -41,8 +41,8 @@ export default function UdhaarPage() {
         {!list.isLoading && customers.length === 0 && (
           <li className="p-4 text-sm text-muted-foreground">
             {debounced.trim()
-              ? 'No customer with udhaar matches that search.'
-              : 'Nobody owes anything right now. Udhaar sales from New sale will show here.'}
+              ? 'No customer with an installment matches that search.'
+              : 'Nobody owes anything right now. Installment sales from New sale will show here.'}
           </li>
         )}
         {customers.map((customer) => (

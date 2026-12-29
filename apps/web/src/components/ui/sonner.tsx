@@ -5,13 +5,15 @@ import {
   OctagonXIcon,
   TriangleAlertIcon,
 } from 'lucide-react';
+import { useTheme } from '@/components/theme-provider';
 import { Toaster as Sonner, type ToasterProps } from 'sonner';
 
 /** Toast notifications, themed with the Stockwise tokens. Mounted once in the app root. */
 function Toaster(props: ToasterProps) {
+  const { theme } = useTheme();
   return (
     <Sonner
-      theme="light"
+      theme={theme}
       position="bottom-right"
       className="toaster group"
       icons={{

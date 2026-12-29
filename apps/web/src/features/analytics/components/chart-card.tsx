@@ -37,7 +37,7 @@ interface ChartCardProps {
 const SURFACE = {
   card: 'border bg-card shadow-card',
   muted: 'bg-muted',
-  forest: 'bg-forest text-forest-foreground shadow-raised',
+  forest: 'bg-forest-surface text-forest-foreground shadow-raised',
 } as const;
 
 /**

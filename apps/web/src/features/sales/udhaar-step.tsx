@@ -13,11 +13,11 @@ interface Props {
   format: (value: number) => string;
   loading: boolean;
   onBack: () => void;
-  /** Called with the chosen customer to finish the udhaar sale. */
+  /** Called with the chosen customer to finish the installment sale. */
   onConfirm: (customer: UdhaarCustomer) => void;
 }
 
-/** Choose who is taking the bill on udhaar, see the balance before and after, confirm. */
+/** Choose who is taking the bill as an installment, see the balance before and after, confirm. */
 export function UdhaarStep({ total, format, loading, onBack, onConfirm }: Props) {
   const [q, setQ] = useState('');
   const debounced = useDebouncedValue(q, 200);
@@ -72,7 +72,7 @@ export function UdhaarStep({ total, format, loading, onBack, onConfirm }: Props)
           loading={loading}
           onClick={() => onConfirm(chosen)}
         >
-          Confirm udhaar {format(total)}
+          Confirm installment {format(total)}
         </Button>
         <Button
           variant="ghost"
