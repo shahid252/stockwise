@@ -1,3 +1,4 @@
+/* global document -- used inside the page-side watching banner script */
 /* eslint-disable no-console -- this is a command-line tool; console is its output */
 // Agent controller: understands a scope, boots the isolated stack, runs the chosen feature modules, reports.
 import { Run } from './run.mjs';
@@ -48,15 +49,37 @@ export async function runScope({ command, modules, budgetMin = 15 }) {
   try {
     const api = new Api(stack.apiUrl);
     await api.signup(OWNER);
+    // Keep the first-time welcome popup out of the way for ordinary tests (the popup itself is tested separately).
+    await api.patch('/setup-guide', { panel: 'minimized' });
     browser = await launchBrowser();
+    if (process.env.QA_HEADED === '1') {
+      // Watching mode: every window shows, in a corner banner, which test the agent is performing right now.
+      const original = browser.newContext.bind(browser);
+      browser.newContext = async (options) => {
+        const context = await original(options);
+        await context.addInitScript((title) => {
+          const put = () => {
+            if (document.getElementById('qa-banner') || !document.body) return;
+            const b = document.createElement('div');
+            b.id = 'qa-banner';
+            b.textContent = `QA agent testing: ${title}`;
+            b.style.cssText =
+              'position:fixed;left:8px;bottom:8px;z-index:2147483647;max-width:70vw;background:#111;color:#fff;font:12px system-ui;padding:6px 10px;border-radius:8px;opacity:.88;pointer-events:none';
+            document.body.appendChild(b);
+          };
+          document.addEventListener('DOMContentLoaded', put);
+          setInterval(put, 500);
+        }, globalThis.__QA_CURRENT ?? '');
+        return context;
+      };
+    }
     // Real UI sign-in once; the session is reused by later tests.
     const lc = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const lp = await lc.newPage();
     await uiLogin(lp, stack.webUrl, OWNER.email, OWNER.password);
     await lp.waitForURL(/dashboard/, { timeout: 15000 });
     await dismissGuide(lp);
-    const storage = await lc.storageState();
-    const ctx = { run, stack, api, browser, storage, owner: OWNER, shared: {} };
+    const ctx = { run, stack, api, browser, owner: OWNER, shared: {} };
     run.discovery = await discover(lp, stack.webUrl, (m) => console.log(m));
     await lc.close();
     run.discoveredAt = new Date().toISOString();
@@ -69,10 +92,23 @@ export async function runScope({ command, modules, budgetMin = 15 }) {
       await mod.run(ctx);
     }
   } finally {
+    const crash = globalThis.__QA_API_EXIT;
+    if (crash) {
+      run.results.push({
+        feature: 'Server stability',
+        title: 'The API process stays alive for the whole test run',
+        status: 'FAIL',
+        confirmed: true,
+        frequency: '1/1',
+        ms: 0,
+        detail: `API process exited (code ${crash.code}, signal ${crash.signal}) while running: ${crash.during}. Last output: ${String(crash.log).replace(/\s+/g, ' ').slice(-700)}`,
+      });
+    }
     run.finishedAt = Date.now();
     await browser?.close().catch(() => {});
     await stack.stop();
   }
   const files = writeReports(run);
+  console.log(`\nReport: ${files.markdown}\n        ${files.html}`);
   return { run, files };
 }

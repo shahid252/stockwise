@@ -20,6 +20,9 @@ export async function launchBrowser() {
   return chromium.launch({
     executablePath: chromePath(),
     headless: process.env.QA_HEADED !== '1',
+    slowMo: Number(process.env.QA_SLOWMO) || 0,
+    args:
+      process.env.QA_HEADED === '1' ? ['--window-size=1360,900', '--window-position=40,40'] : [],
   });
 }
 

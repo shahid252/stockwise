@@ -221,7 +221,6 @@ export async function run(ctx) {
     const r = await ctx.api.post('/auth/change-password', {
       currentPassword: 'definitely-wrong-1',
       newPassword: 'Brand-New-Pass-123',
-      confirmPassword: 'Brand-New-Pass-123',
     });
     ok([400, 401, 403].includes(r.status), `accepted wrong current password: ${r.status}`);
   });

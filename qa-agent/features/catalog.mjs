@@ -42,13 +42,13 @@ export async function run(ctx) {
   );
   await run.tc(F, 'Category: add through the UI form and see it in the list', async (t) => {
     const page = await openApp(t, ctx, { path: '/inventory/categories' });
-    const name = `UI-Cat-${id}`;
+    const name = `UI-Cat-${uid()}`;
     await page.getByRole('button', { name: 'Add category' }).first().click();
     await dialog(page).getByLabel('Name').fill(name);
     await dialog(page).getByRole('button', { name: 'Add category' }).click();
-    await page.getByText(name).first().waitFor({ timeout: 8000 });
+    await page.locator('tbody').getByText(name).first().waitFor({ timeout: 8000 });
     await page.reload();
-    await page.getByText(name).first().waitFor({ timeout: 8000 });
+    await page.locator('tbody').getByText(name).first().waitFor({ timeout: 8000 });
   });
   await run.tc(
     F,
@@ -95,18 +95,21 @@ export async function run(ctx) {
   });
   await run.tc(F, 'Supplier: add through the UI form', async (t) => {
     const page = await openApp(t, ctx, { path: '/suppliers' });
-    const name = `UI-Sup-${id}`;
+    const name = `UI-Sup-${uid()}`;
     await page.getByRole('button', { name: 'Add supplier' }).first().click();
     await dialog(page).getByLabel('Supplier name').fill(name);
     await dialog(page).getByLabel('Phone').fill('03001112222');
     await dialog(page).getByRole('button', { name: 'Add supplier' }).click();
-    await page.getByText(name).first().waitFor({ timeout: 8000 });
+    await page.locator('tbody').getByText(name).first().waitFor({ timeout: 8000 });
   });
   await run.tc(F, 'Supplier: search filters the list', async (t) => {
     const page = await openApp(t, ctx, { path: '/suppliers' });
     await page.getByPlaceholder(/search/i).fill(`Sup-${id}`);
     await page.waitForTimeout(900);
-    ok(await page.getByText(`Sup-${id}`).first().isVisible(), 'search did not show the supplier');
+    ok(
+      await page.locator('tbody').getByText(`Sup-${id}`).first().isVisible(),
+      'search did not show the supplier',
+    );
     await page.getByPlaceholder(/search/i).fill('zzz-no-such-supplier');
     await page.waitForTimeout(900);
     ok(
@@ -147,11 +150,11 @@ export async function run(ctx) {
     'Customer: add through the UI with only a name (email/phone optional)',
     async (t) => {
       const page = await openApp(t, ctx, { path: '/customers' });
-      const name = `UI Cust ${id}`;
+      const name = `UI Cust ${uid()}`;
       await page.getByRole('button', { name: 'Add customer' }).first().click();
       await dialog(page).getByLabel('Name').fill(name);
       await dialog(page).getByRole('button', { name: 'Add customer' }).click();
-      await page.getByText(name).first().waitFor({ timeout: 8000 });
+      await page.locator('tbody').getByText(name).first().waitFor({ timeout: 8000 });
     },
   );
   await run.tc(
@@ -307,11 +310,12 @@ export async function run(ctx) {
     'Product: rapid double submit through the UI creates only ONE product',
     async (t) => {
       const page = await openApp(t, ctx, { path: '/inventory' });
-      const name = `Dbl ${id}`;
+      const dbl = uid();
+      const name = `Dbl ${dbl}`;
       await page.getByRole('button', { name: 'Add product' }).first().click();
       const d = dialog(page);
       await d.getByLabel('Product name').fill(name);
-      await d.getByLabel('SKU').fill(`DBL-${id}`);
+      await d.getByLabel('SKU').fill(`DBL-${dbl}`);
       await pick(page, d, 'Category', `Cat-${id}`);
       await d.getByLabel(/Selling price/).fill('250');
       await d.getByLabel(/Cost per unit/).fill('100');
@@ -324,10 +328,10 @@ export async function run(ctx) {
       ]);
       await page.waitForTimeout(1500);
       const matches = (
-        await api.get(`/products?search=${encodeURIComponent(`DBL-${id}`)}`)
-      ).body.data.filter((p) => p.sku === `DBL-${id}`);
+        await api.get(`/products?search=${encodeURIComponent(`DBL-${dbl}`)}`)
+      ).body.data.filter((p) => p.sku === `DBL-${dbl}`.toUpperCase());
       eq(matches.length, 1, 'number of products created by repeated clicks');
-      S.uiProductSku = `DBL-${id}`;
+      S.uiProductSku = `DBL-${dbl}`;
     },
   );
   await run.tc(
@@ -338,10 +342,16 @@ export async function run(ctx) {
       const search = page.getByPlaceholder(/search by name or sku/i);
       await search.fill(`Renamed ${id}`);
       await page.waitForTimeout(1000);
-      ok(await page.getByText(`Renamed ${id}`).first().isVisible(), 'search by name failed');
+      ok(
+        await page.locator('tbody').getByText(`Renamed ${id}`).first().isVisible(),
+        'search by name failed',
+      );
       await search.fill(S.product.sku);
       await page.waitForTimeout(1000);
-      ok(await page.getByText(`Renamed ${id}`).first().isVisible(), 'search by SKU failed');
+      ok(
+        await page.locator('tbody').getByText(`Renamed ${id}`).first().isVisible(),
+        'search by SKU failed',
+      );
       await search.fill(`nothing-${uid()}`);
       await page.waitForTimeout(1000);
       ok(
