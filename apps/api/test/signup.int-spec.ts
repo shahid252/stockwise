@@ -2,11 +2,11 @@ import { createApp, createUser, PASSWORD, resetDatabase, type TestContext } from
 
 const NEW_MEMBER = { name: 'New Member', email: 'New.Member@test.example ', password: PASSWORD };
 
-describe('Public sign-up is off by default', () => {
+describe('Public sign-up when ALLOW_SIGNUP=false', () => {
   let ctx: TestContext;
 
   beforeAll(async () => {
-    delete process.env.ALLOW_SIGNUP;
+    process.env.ALLOW_SIGNUP = 'false';
     ctx = await createApp();
   });
 
@@ -22,6 +22,24 @@ describe('Public sign-up is off by default', () => {
     const res = await ctx.http().post('/api/v1/auth/signup').send(NEW_MEMBER).expect(403);
     expect(res.body.error).toMatchObject({ code: 'FORBIDDEN' });
     expect(await ctx.prisma.unscoped.user.count()).toBe(0);
+  });
+});
+
+describe('Public sign-up is on by default', () => {
+  let ctx: TestContext;
+
+  beforeAll(async () => {
+    delete process.env.ALLOW_SIGNUP;
+    ctx = await createApp();
+  });
+
+  afterAll(async () => {
+    await ctx.app.close();
+  });
+
+  it('reports sign-up as on when ALLOW_SIGNUP is not set', async () => {
+    const status = await ctx.http().get('/api/v1/auth/signup-status').expect(200);
+    expect(status.body.data).toEqual({ enabled: true });
   });
 });
 

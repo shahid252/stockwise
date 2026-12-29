@@ -40,7 +40,7 @@ in shell history). List names with `clouzark env ls -p <project>`; values stay h
 | `MAIL_FROM` | The From address, e.g. `Stockwise <no-reply@yourdomain.com>` |
 | `PUBLIC_APP_URL` | The public web address, e.g. `https://stockwise-web.clouzark.app`. Reset emails link here |
 | `RESET_TOKEN_TTL_MINUTES` | How long a reset link works. Default `60` |
-| `ALLOW_SIGNUP` | `false` (the default). Set `true` to let anyone open their own shop from the sign-in page: each sign-up gets a **separate workspace** and becomes its admin, and cannot see any other shop's data |
+| `ALLOW_SIGNUP` | `true` (the default). Set `false` to close sign-up. When on, anyone can open their own shop from the sign-in page: each sign-up gets a **separate workspace** and becomes its admin, and cannot see any other shop's data |
 | `CORS_ALLOWED_ORIGINS` | Empty |
 
 **stockwise-web**
