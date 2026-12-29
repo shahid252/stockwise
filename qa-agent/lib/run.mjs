@@ -25,6 +25,17 @@ export class Run {
    * A failure is re-run once: failing twice => confirmed, passing the second time => flaky (reported, not hidden).
    */
   async tc(feature, title, fn, meta = {}) {
+    globalThis.__QA_CURRENT = `${feature} › ${title}`;
+    if (globalThis.__QA_API_EXIT) {
+      this.results.push({
+        feature,
+        title,
+        status: 'BLOCKED',
+        detail: 'The API process had crashed earlier in this run, so this test could not run',
+        ms: 0,
+      });
+      return;
+    }
     if (this.timeLeft <= 0) {
       this.results.push({
         feature,

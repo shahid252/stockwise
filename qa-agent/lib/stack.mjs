@@ -41,7 +41,9 @@ async function until(fn, label, ms = 120000) {
   throw new Error(`Timed out waiting for ${label}`);
 }
 
+let stopping = false;
 export async function stopAll() {
+  stopping = true;
   for (const c of [...children].reverse()) if (c.exitCode === null) c.kill('SIGTERM');
   await wait(1500);
 }
@@ -105,6 +107,18 @@ async function startStackInner({ log = console.log } = {}) {
   };
   log('QA stack: starting API…');
   const api = start(process.execPath, [resolve(REPO, 'apps/api/dist/main.js')], { cwd, env });
+  // If the API dies mid-run that is itself a finding: keep what it printed and when it happened.
+  api.on('exit', (code, signal) => {
+    if (!stopping) {
+      globalThis.__QA_API_EXIT = {
+        code,
+        signal,
+        during: globalThis.__QA_CURRENT ?? null,
+        log: api.log.slice(-3000),
+        at: new Date().toISOString(),
+      };
+    }
+  });
   await until(async () => (await fetch(`${QA_API}/health`)).ok, 'API health', 60000).catch((e) => {
     throw new Error(`${e.message}\n${api.log.slice(-1500)}`);
   });
